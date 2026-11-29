@@ -8,9 +8,9 @@
 <link rel="icon" href="../icons/icon-192.png">
 <meta name="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,400;1,400&family=Great+Vibes&display=swap" rel="stylesheet">
 <style>
-  :root{--noir:#111;--gris:#6b6b6b;--gris2:#a8a8a8;--ligne:#e6e6e6;--fond:#fff;--rose:#8c6a3c;--or:#a8865a;--or2:#c9ad7f;--creme:#f7f1ea;--poudre:#f1dcd6;--poudre2:#d9a9a1;}
+  :root{--noir:#111;--gris:#6b6b6b;--gris2:#a8a8a8;--ligne:#e6e6e6;--fond:#fff;--rose:#8c6a3c;--or:#a8865a;--or2:#c9ad7f;--creme:#f7f1ea;--poudre:#f3dcd8;--poudre2:#d9a9a1;--rose-l:#c8476f;--rose-f:#fbeeeb;}
   *{box-sizing:border-box;margin:0;padding:0}
   html{-webkit-text-size-adjust:100%}
   body{font-family:'Jost',Helvetica,Arial,sans-serif;font-weight:300;color:var(--noir);background:var(--fond);font-size:14px;letter-spacing:.02em;line-height:1.5}
@@ -26,7 +26,9 @@
   .hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:18px 28px;gap:16px}
   .hd-g,.hd-d{display:flex;gap:26px;align-items:center;font-size:12px}
   .hd-d{justify-content:flex-end}
-  .marque{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:34px;letter-spacing:.16em;text-transform:uppercase;white-space:nowrap;padding-left:.16em;line-height:1;text-align:center}
+  .marque{font-family:'Great Vibes',cursive;font-weight:400;font-size:52px;letter-spacing:0;white-space:nowrap;line-height:.9;text-align:center;color:#141414}
+  .marque .et{color:var(--rose-l);font-size:1.08em;margin:0 .02em}
+  .script{font-family:'Great Vibes',cursive;font-weight:400;letter-spacing:0;text-transform:none}
   .marque small{display:block;font-family:'Jost',sans-serif;font-size:9px;letter-spacing:.42em;color:var(--or);text-align:center;margin-top:6px}
   .ico{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;position:relative;color:var(--noir)}
   .ico svg{width:22px;height:22px}
@@ -36,7 +38,7 @@
   .rech-l input{flex:1;border:0;outline:0;font:inherit;font-size:18px;padding:12px 4px;background:none}
   /* Collections (carrousel) */
   .bande-titre{background:linear-gradient(90deg,var(--creme),var(--poudre));text-align:center;padding:22px 16px;margin-bottom:22px}
-  .bande-titre h2,.titre-s{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:clamp(30px,4vw,44px);letter-spacing:.01em;text-transform:none;line-height:1.1}
+  .bande-titre h2,.titre-s{font-family:'Great Vibes',cursive;font-weight:400;font-size:clamp(40px,5vw,58px);letter-spacing:0;text-transform:none;line-height:1.05;color:#3a2a26}
   .bande-titre p{font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;color:var(--or);margin-top:6px}
   .carrousel{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 3*14px)/4);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;scrollbar-width:thin}
   .carrousel a{scroll-snap-align:start;display:block}
@@ -62,12 +64,12 @@
   @keyframes zoom{to{transform:scale(1)}}
   .heros:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.42))}
   .heros-txt{position:absolute;left:0;right:0;bottom:64px;text-align:center;color:#fff;z-index:2;padding:0 20px}
-  .heros-txt h1{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:clamp(42px,7vw,92px);line-height:1;letter-spacing:.01em}
+  .heros-txt h1{font-family:'Great Vibes',cursive;font-weight:400;font-size:clamp(56px,9vw,120px);line-height:1;letter-spacing:0}
   .heros-txt p{font-size:12px;letter-spacing:.3em;text-transform:uppercase;margin:16px 0 26px}
   .btn{display:inline-block;border:1px solid currentColor;padding:13px 34px;font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;transition:background .2s,color .2s}
   .btn:hover{background:#fff;color:var(--noir)}
   .btn-n{background:var(--noir);color:#fff;border-color:var(--noir)}
-  .btn-n:hover{background:var(--or);border-color:var(--or);color:#fff}
+  .btn-n:hover{background:var(--rose-l);border-color:var(--rose-l);color:#fff}
   .btn-n[disabled]{opacity:.35;cursor:default}
   /* Sections */
   .sect{padding:64px 28px}
@@ -82,12 +84,22 @@
   .carte .img img{width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
   .carte:hover .img img{transform:scale(1.04)}
   .tag{position:absolute;left:10px;top:10px;background:var(--poudre);color:#6e5537;font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;padding:4px 8px}
-  .tag.r{background:var(--or);color:#fff}
+  .tag.r{background:var(--rose-l);color:#fff}
+  .tag.v{background:var(--or);color:#fff}
+  .nav a.special{color:var(--rose-l)}
+  .bonsplans{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .bp{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:300px;padding:34px;background:var(--poudre) center/cover;color:#fff;overflow:hidden}
+  .bp:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(60,25,30,.55))}
+  .bp>*{position:relative}
+  .bp h3{font-family:'Great Vibes',cursive;font-weight:400;font-size:54px;line-height:1}
+  .bp p{font-size:11px;letter-spacing:.26em;text-transform:uppercase;margin-top:8px}
+  .bp.sans{background:linear-gradient(135deg,var(--poudre),#e9c3bb);color:#5a3a34}.bp.sans:before{display:none}
+  .bp.or.sans{background:linear-gradient(135deg,#f1e4cf,#d8bd8f)}
   .carte .nom{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;margin-top:10px;line-height:1.35}
   .carte .marq{font-size:11px;color:var(--gris);letter-spacing:.06em}
   .prix{font-size:13px;margin-top:3px;font-weight:400}
   .prix s{color:var(--gris2);font-weight:300;margin-right:8px}
-  .prix .vd{color:var(--rose)}
+  .prix .vd{color:var(--rose-l)}
   /* Catégories */
   .cats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
   .cat{position:relative;aspect-ratio:4/5;overflow:hidden;background:#eee;cursor:pointer}
@@ -96,7 +108,7 @@
   .cat span{position:absolute;left:0;right:0;bottom:22px;text-align:center;color:#fff;font-size:13px;letter-spacing:.3em;text-transform:uppercase;z-index:2;text-shadow:0 1px 12px rgba(0,0,0,.35)}
   .cat:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.35))}
   /* Bloc éditorial */
-  .edito{display:grid;grid-template-columns:1fr 1fr;min-height:460px;background:var(--creme)}
+  .edito{display:grid;grid-template-columns:1fr 1fr;min-height:460px;background:var(--rose-f)}
   .edito .ph{background-size:cover;background-position:center}
   .edito .tx{display:flex;flex-direction:column;justify-content:center;padding:60px 9%}
   .edito h3{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:clamp(30px,3.6vw,50px);line-height:1.08;margin-bottom:18px}
@@ -154,14 +166,14 @@
   .total{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:16px}
   .vide{color:var(--gris);text-align:center;padding:60px 10px;font-size:13px}
   /* Pied */
-  footer{background:#f6f4f1;padding:60px 28px 30px;margin-top:40px;font-size:12.5px}
+  footer{background:linear-gradient(180deg,var(--rose-f),var(--poudre));padding:60px 28px 30px;margin-top:40px;font-size:12.5px}
   .ft{display:grid;grid-template-columns:repeat(4,1fr);gap:30px;margin-bottom:40px}
   .ft h5{font-weight:400;font-size:11px;letter-spacing:.26em;text-transform:uppercase;margin-bottom:14px}
   .ft p,.ft a{color:#555;display:block;line-height:1.9}
   .ft a:hover{color:var(--noir)}
   .rs{display:flex;gap:14px;margin-top:4px}.rs a{display:inline-flex!important;width:40px;height:40px;align-items:center;justify-content:center;border:1px solid var(--ligne);border-radius:50%;color:var(--noir)!important;line-height:1}
   .rs a:hover{background:var(--noir);color:#fff!important}
-  .copy{border-top:1px solid #e2ddd6;padding-top:20px;color:var(--gris);font-size:11px;letter-spacing:.1em;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  .copy{border-top:1px solid #e6c6bf;padding-top:20px;color:var(--gris);font-size:11px;letter-spacing:.1em;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
   .page-txt{max-width:760px;margin:0 auto;padding:50px 28px 80px;font-size:14px;color:#333}
   .page-txt h1{font-weight:400;font-size:15px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:28px}
   .page-txt h2{font-weight:400;font-size:12px;letter-spacing:.24em;text-transform:uppercase;margin:28px 0 10px}
@@ -177,9 +189,10 @@
     .edito .ph{min-height:420px}
     .fiche{gap:22px;padding:0 0 60px}.fiche .info{position:static;padding:0 20px}
     .ft{grid-template-columns:1fr 1fr}
-    .hd{padding:12px 12px;grid-template-columns:auto 1fr auto;gap:6px}.marque{font-size:23px;letter-spacing:.12em}.marque small{font-size:8px;margin-top:4px}
+    .hd{padding:12px 12px;grid-template-columns:auto 1fr auto;gap:6px}.marque{font-size:36px}.marque small{font-size:8px;margin-top:2px}
     .hd-g{gap:6px}.hd-d{gap:4px}.hd-d .lien{display:none}
     .carrousel{grid-auto-columns:44%}
+    .bonsplans{grid-template-columns:1fr}.bp{min-height:220px}
     .galerie{flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;scrollbar-width:none}
     .galerie::-webkit-scrollbar{display:none}
     .galerie img{flex:0 0 100%;scroll-snap-align:start}
@@ -209,7 +222,7 @@
 <header id="hd">
   <div class="hd">
     <div class="hd-g"><button class="burger" onclick="menuMob(true)" aria-label="Menu"><i></i><i></i><i></i></button><a class="ico" href="#/recherche" aria-label="Rechercher"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></a><a class="lien" href="#/c/tout">Collection</a><a class="lien" href="#/boutiques">Boutiques</a></div>
-    <a href="#/" class="marque">Belle&amp;Jolie<small>Du 36 au 50</small></a>
+    <a href="#/" class="marque">Belle<span class="et">&amp;</span>Jolie<small>Du 36 au 50</small></a>
     <div class="hd-d"><button class="lien" onclick="ouvrirSel(true)">Ma sélection</button><button class="ico" onclick="ouvrirSel(true)" aria-label="Ma sélection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span class="pastille" id="nbSel">0</span></button></div>
   </div>
   <nav class="nav" id="nav"></nav>
@@ -218,7 +231,7 @@
 <main id="app"><div class="chargement">Chargement de la collection…</div></main>
 <footer>
   <div class="ft">
-    <div><h5>Belle&amp;Jolie</h5><p>Prêt-à-porter féminin du 36 au 50, accessoires, bijoux et maroquinerie.</p></div>
+    <div><h5 class="script" style="font-size:34px;margin-bottom:8px;text-transform:none;letter-spacing:0">Belle<span style="color:var(--rose-l)">&amp;</span>Jolie</h5><p>Prêt-à-porter féminin du 36 au 50, accessoires, bijoux et maroquinerie.</p></div>
     <div id="ftBq"><h5>Nos boutiques</h5></div>
     <div><h5>Informations</h5><a href="#/reservation">Comment réserver</a><a href="#/mentions">Mentions légales</a><a href="#/confidentialite">Confidentialité</a></div>
     <div id="ftRs"><h5>Suivez-nous</h5></div>
@@ -239,7 +252,7 @@ const VILLES = {boutique_1:"Chartres", boutique_2:"Dreux"};
 let META = null, ARTICLES = [], SEL = [];
 const DEFAUT = {
   boutiques: [
-    {ville:"Chartres", adresse:"12 rue du Bois Merrain, 28000 Chartres", horaires:(new Date() >= new Date(2027,0,1)) ? "Mar–Sam : 10h00–18h30" : "Lun : 13h30–18h30 | Mar–Sam : 10h00–18h30"},
+    {ville:"Chartres", complement:"Galerie Monoprix", adresse:"12 rue du Bois Merrain, 28000 Chartres", horaires:(new Date() >= new Date(2027,0,1)) ? "Mar–Sam : 10h00–18h30" : "Lun : 13h30–18h30 | Mar–Sam : 10h00–18h30"},
     {ville:"Dreux", adresse:"31 place Rotrou, 28100 Dreux", horaires:"Mar & Jeu : 10h00–13h00 / 14h00–18h30 | Mer, Ven, Sam : 10h00–18h30"}],
   reseaux: {instagram:"https://www.instagram.com/boutiquebellejolie", facebook:"https://www.facebook.com/share/19JRJPEMJZ/", tiktok:"https://www.tiktok.com/@bellejolie28"}
 };
@@ -252,6 +265,7 @@ const ICO = {
 };
 const bqs = () => (META&&META.boutiques&&META.boutiques.length) ? META.boutiques : DEFAUT.boutiques;
 const rss = () => Object.assign({}, DEFAUT.reseaux, (META&&META.reseaux)||{});
+const cplt = b => b.complement || ((DEFAUT.boutiques.find(x=>x.ville===b.ville)||{}).complement) || "";
 const mapsUrl = b => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Belle&Jolie " + b.adresse);
 function icoReseaux() { const r = rss(); return '<div class="rs">' + [["instagram","Instagram"],["facebook","Facebook"],["tiktok","TikTok"]].filter(x=>r[x[0]]).map(([k,n])=>`<a href="${esc(r[k])}" target="_blank" rel="noopener" aria-label="${n}" title="${n}">${ICO[k]}</a>`).join("") + '</div>'; }
 try { SEL = JSON.parse(localStorage.getItem("bj_site_sel")||"[]"); } catch(e) { SEL = []; }
@@ -329,14 +343,14 @@ const ORDRE_CATS = ["Robes","Hauts","Pulls & Gilets","Pantalons","Jupes","Ensemb
 function catsPresentes() { if(!ARTICLES.length) return CATS_DEFAUT; const s = new Set(ARTICLES.map(a=>a.cat).filter(Boolean)); return ORDRE_CATS.filter(c=>s.has(c)).concat([...s].filter(c=>!ORDRE_CATS.includes(c))); }
 function navs() {
   const liens = [['#/c/nouveautes','Nouveautés'],['#/c/tout','Tout voir']].concat(catsPresentes().map(c=>['#/c/'+enc(c), c]));
-  if(ARTICLES.some(a=>a.prixAvant)) liens.push(['#/c/bonnes-affaires','Bonnes affaires']);
+  liens.push(['#/c/vide-dressing','Vide dressing'],['#/c/bons-plans','Bons plans']);
   const h = location.hash;
-  $("nav").innerHTML = liens.map(([u,t]) => `<a class="lien${h===u?' actif':''}" href="${u}">${esc(t)}</a>`).join("");
+  $("nav").innerHTML = liens.map(([u,t]) => `<a class="lien${h===u?' actif':''}${/vide-dressing|bons-plans/.test(u)?' special':''}" href="${u}">${esc(t)}</a>`).join("");
   const lk = ([u,t]) => `<a href="${u}" onclick="menuMob(false)">${esc(t)}</a>`;
   $("navMob").innerHTML = liens.slice(0,2).map(lk).join("")
     + `<details class="mm-cat" open><summary>Catégories</summary>${liens.slice(2).map(lk).join("")}</details>`
     + [['#/boutiques','Nos boutiques'],['#/reservation','Comment réserver']].map(lk).join("")
-    + `<div class="mm-bq">${bqs().map(b=>`<a class="mm-adr" href="${mapsUrl(b)}" target="_blank" rel="noopener">${ICO.pin}<span><b>${esc(b.ville)}</b><br>${esc(b.adresse)}</span></a>`).join("")}</div>`
+    + `<div class="mm-bq">${bqs().map(b=>`<a class="mm-adr" href="${mapsUrl(b)}" target="_blank" rel="noopener">${ICO.pin}<span><b style="font-weight:500">${esc(b.ville)}</b>${cplt(b)?" — "+esc(cplt(b)):""}<br>${esc(b.adresse)}</span></a>`).join("")}</div>`
     + icoReseaux();
 }
 window.menuMob = o => $("menuMob").classList.toggle("ouvert", o);
@@ -360,9 +374,10 @@ function route() {
 
 // ── Cartes produit ──
 const estNouveau = a => a.ajout && (Date.now() - new Date(a.ajout).getTime()) < 21*864e5;
+const estBonPlan = a => !!(a.bonPlan || (a.prixAvant && !a.vd));
 function prixHTML(a) { return a.prixAvant ? `<div class="prix"><s>${eur(a.prixAvant)}</s><span class="vd">${eur(a.prix)}</span></div>` : `<div class="prix">${eur(a.prix)}</div>`; }
 function carte(a) {
-  const tag = a.prixAvant ? '<span class="tag r">Bonne affaire</span>' : estNouveau(a) ? '<span class="tag">Nouveau</span>' : a.gt ? '<span class="tag">Grande taille</span>' : "";
+  const tag = a.vd ? '<span class="tag v">Vide dressing</span>' : estBonPlan(a) ? '<span class="tag r">Bon plan</span>' : estNouveau(a) ? '<span class="tag">Nouveau</span>' : a.gt ? '<span class="tag">Grande taille</span>' : "";
   return `<a class="carte" href="#/p/${enc(a.id)}"><div class="img"><img loading="lazy" src="${a.photo}" alt="${esc(a.nom)}">${tag}</div>
     <div class="nom">${esc(a.nom)}</div>${a.marque?`<div class="marq">${esc(a.marque)}</div>`:""}${prixHTML(a)}</a>`;
 }
@@ -380,13 +395,15 @@ function pageAccueil() {
       <div class="tx"><div class="u" style="font-size:11px;color:var(--gris);margin-bottom:16px">Réservez en ligne</div><h3>Choisissez ici,<br>essayez en boutique.</h3>
       <p>Ajoutez vos coups de cœur à votre sélection et réservez-les gratuitement. Nous les mettons de côté pendant 48 h dans la boutique de votre choix : vous essayez, et vous ne payez que ce que vous gardez.</p>
       <div><a class="btn btn-n" href="#/reservation">Comment ça marche</a></div></div></section>
+    <section class="sect" style="padding-bottom:20px"><div class="bonsplans">
+      ${[["vide-dressing","Vide dressing","Pièces uniques à petits prix", ARTICLES.find(x=>x.vd)],["bons-plans","Bons plans","Nos meilleures affaires du moment", ARTICLES.find(estBonPlan)]].map(([u,t,st,x],i)=>`<a class="bp${i?"":" or"}${x?"":" sans"}" href="#/c/${u}" style="${x?`background-image:url('${x.photo}')`:""}"><h3>${t}</h3><p>${st} →</p></a>`).join("")}</div></section>
     <section class="sect"><div class="bande-titre"><h2>Nos collections</h2><p>Du 36 au 50</p></div>
       <div class="carrousel">${cats.map(x=>`<a href="#/c/${enc(x.c)}"><div class="ph" style="background-image:url('${x.a?x.a.photo:""}')"></div><span>${esc(x.c)}</span></a>`).join("")}</div></section>
     <section class="sect" style="padding-top:20px">${boutiquesHTML()}</section>`;
 }
 function boutiquesHTML() {
   const bq = bqs();
-  return `<div class="titre"><h2>Nos boutiques</h2></div><div class="bqs">${bq.map(b=>`<div class="bq"><h4>Belle&amp;Jolie ${esc(b.ville)}</h4><p>${esc(b.adresse)}</p><p style="margin-top:10px;color:var(--gris)">${esc(b.horaires).replace(/\|/g,"<br>")}</p><p style="margin-top:16px"><a class="lien" style="font-size:11px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${enc("Belle&Jolie "+b.adresse)}">Itinéraire</a></p></div>`).join("")}</div>`;
+  return `<div class="titre"><h2>Nos boutiques</h2></div><div class="bqs">${bq.map(b=>`<div class="bq"><h4><span class="script" style="font-size:34px">Belle<span style="color:var(--rose-l)">&amp;</span>Jolie</span> <b style="font-weight:500;text-decoration:underline;text-decoration-color:var(--or);text-underline-offset:5px">${esc(b.ville)}</b></h4>${cplt(b)?`<p style="color:var(--rose-l);letter-spacing:.08em">${esc(cplt(b))}</p>`:""}<p>${esc(b.adresse)}</p><p style="margin-top:10px;color:var(--gris)">${esc(b.horaires).replace(/\|/g,"<br>")}</p><p style="margin-top:16px"><a class="lien" style="font-size:11px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${enc("Belle&Jolie "+b.adresse)}">Itinéraire</a></p></div>`).join("")}</div>`;
 }
 function pageRecherche() {
   $("app").innerHTML = `<section class="sect"><div class="rech-l"><input id="q" type="search" placeholder="Rechercher un article, une couleur, une catégorie…" autocomplete="off"></div><div class="grille" id="resR"></div></section>`;
@@ -400,8 +417,8 @@ function pageBoutiques() { $("app").innerHTML = `<section class="sect">${boutiqu
 // ── Catalogue ──
 let F = {taille:"", boutique:"", tri:"nouv"};
 function pageCatalogue(c) {
-  const titre = c==="tout" ? "Toute la collection" : c==="nouveautes" ? "Nouveautés" : c==="bonnes-affaires" ? "Bonnes affaires" : c;
-  let l = ARTICLES.filter(a => c==="tout" || (c==="nouveautes" ? estNouveau(a) || ARTICLES.indexOf(a) < 24 : c==="bonnes-affaires" ? !!a.prixAvant : a.cat===c));
+  const titre = c==="tout" ? "Toute la collection" : c==="nouveautes" ? "Nouveautés" : c==="vide-dressing" ? "Vide dressing" : c==="bons-plans" ? "Bons plans" : c;
+  let l = ARTICLES.filter(a => c==="tout" || (c==="nouveautes" ? estNouveau(a) || ARTICLES.indexOf(a) < 24 : c==="vide-dressing" ? !!a.vd : c==="bons-plans" ? estBonPlan(a) : a.cat===c));
   const tailles = [...new Set(l.flatMap(a => a.tailles))].sort((x,y)=>(parseInt(x)||999)-(parseInt(y)||999) || String(x).localeCompare(String(y)));
   if(F.taille) l = l.filter(a => dispoTaille(a, F.taille, F.boutique));
   if(F.boutique) l = l.filter(a => a.dispo && a.dispo[F.boutique]);
@@ -532,7 +549,7 @@ function pageTexte(k) {
   $("app").innerHTML = `<div class="page-txt">${T[k]||""}</div>`;
 }
 function pied() {
-  $("ftBq").innerHTML = `<h5>Nos boutiques</h5>` + bqs().map(b=>`<a href="${mapsUrl(b)}" target="_blank" rel="noopener" style="margin-bottom:8px"><span style="color:var(--noir)">${esc(b.ville)}</span><br>${esc(b.adresse)}</a>`).join("");
+  $("ftBq").innerHTML = `<h5>Nos boutiques</h5>` + bqs().map(b=>`<a href="${mapsUrl(b)}" target="_blank" rel="noopener" style="margin-bottom:8px"><b style="color:var(--noir);font-weight:500">${esc(b.ville)}</b>${cplt(b)?" — "+esc(cplt(b)):""}<br>${esc(b.adresse)}</a>`).join("");
   $("ftRs").innerHTML = `<h5>Suivez-nous</h5>` + icoReseaux();
   $("an").textContent = new Date().getFullYear();
 }
