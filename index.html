@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v307";
+const APP_VERSION = "v308";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -964,26 +964,34 @@ function avantagesClientTexte(cf) {
   if(typeof bonFlyerActif==="function" && bonFlyerActif()) l.push("🎁 Offre du moment : <b>5 € offerts dès 30 € d'achat</b> jusqu'au "+BON_FLYER.fin.toLocaleDateString("fr-FR")+".");
   return l;
 }
-async function envoyerMailResaWeb(k, r) {
+// type : "recu" (automatique à l'arrivée) · "confirme" (la vendeuse a vérifié le stock) · "indispo" (article manquant)
+async function envoyerMailResaWeb(k, r, type="recu", motCle="") {
   const c = r.client||{}, email = String(c.email||"").trim().toLowerCase();
-  if(!email || r.mailEnvoye || r.boutique!==BOUTIQUE_ID_ACTUEL) return;
-  if(Date.now() - new Date(r.creeLe||0).getTime() > 24*3600e3) return;
-  if(!(await assurerConfigEmailjs())) return;
+  if(!email) return false;
+  if(!(await assurerConfigEmailjs())) { if(type!=="recu") alert("⚠️ E-mail non envoyé (EmailJS non configuré) : prévenez la cliente par téléphone."); return false; }
   const ref = _fbDb.collection("bellejolie").doc(k);
-  let moi = false;
-  try { moi = await _fbDb.runTransaction(async t => { const d = await t.get(ref); const v = d.exists ? d.data().value : null; if(!v || v.mailEnvoye) return false; t.set(ref, {value: {...v, mailEnvoye: DEVICE_ID}}); return true; }); } catch(e) { console.warn("verrou mail résa", e); return; }
-  if(!moi) return;
+  if(type==="recu") {
+    if(r.mailEnvoye || r.boutique!==BOUTIQUE_ID_ACTUEL || Date.now() - new Date(r.creeLe||0).getTime() > 24*3600e3) return false;
+    let moi = false;
+    try { moi = await _fbDb.runTransaction(async t => { const d = await t.get(ref); const v = d.exists ? d.data().value : null; if(!v || v.mailEnvoye) return false; t.set(ref, {value: {...v, mailEnvoye: DEVICE_ID}}); return true; }); } catch(e) { console.warn("verrou mail résa", e); return false; }
+    if(!moi) return false;
+  }
   const cf = (STATE.clients||[]).find(x => normStr(x.email||"").trim()===normStr(email));
   if(cf) { try { if(!cf.webToken) { cf.webToken = jetonAleatoire(); cf.majLe = new Date().toISOString(); lsSet("bj_clients", STATE.clients); } await publierCompteWeb(cf); } catch(e) {} }
   const prenom = (cf && cf.prenom) || String(c.nom||"").split(" ")[0] || "";
   const bq = ADRESSES_BOUTIQUES.find(b => (BOUTIQUES.find(x=>x.id===r.boutique)||{}).nom===b.ville) || ADRESSES_BOUTIQUES[r.boutique==="boutique_2"?1:0];
-  const lim = new Date(new Date(r.creeLe).getTime()+48*3600e3);
+  const lim = new Date(Date.now()+48*3600e3);
   const av = avantagesClientTexte(cf);
+  const intro = type==="recu"
+      ? "Merci pour votre réservation ! Nous l'avons bien reçue et <b>nous vérifions la disponibilité de vos articles</b> dans notre boutique de <b>"+echapResa(bq.ville)+"</b>. Vous recevrez un e-mail de confirmation très vite (aux heures d'ouverture)."
+    : type==="confirme"
+      ? "Bonne nouvelle : <b>votre réservation est confirmée</b> ! Vos articles vous attendent dans notre boutique de <b>"+echapResa(bq.ville)+"</b> <b>jusqu'au "+lim.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})+"</b>. Vous essayez sur place et ne payez que ce que vous gardez."
+      : "Nous sommes désolées : <b>un ou plusieurs articles de votre réservation ne sont plus disponibles</b> dans la taille ou la couleur demandée."+(motCle?"<br><br><i>« "+echapResa(motCle)+" »</i>":"")+"<br><br>Nous serons ravies de vous proposer d'autres modèles : passez nous voir ou répondez-nous sur <a href='mailto:boutiquebelleetjolie@gmail.com' style='color:#c8476f'>boutiquebelleetjolie@gmail.com</a>.";
   const arts = (r.articles||[]).map(a => "<tr><td style='padding:6px 0;border-bottom:1px solid #f0e6e3;font-size:14px;color:#222'>"+echapResa(a.nom)+(a.taille?" — T. "+echapResa(a.taille):"")+(a.couleur?" — "+echapResa(a.couleur):"")+"</td><td style='padding:6px 0;border-bottom:1px solid #f0e6e3;text-align:right;font-size:14px;color:#222;white-space:nowrap'>"+eur(a.prix)+"</td></tr>").join("");
   const html = "<div style='background:#f7f1ea;padding:24px 10px;font-family:Helvetica,Arial,sans-serif'><table align='center' cellpadding='0' cellspacing='0' style='max-width:560px;width:100%;background:#fff'>"
     + "<tr><td style='background:#f3dcd8;text-align:center;padding:22px'><div style='font-family:Georgia,serif;font-size:30px;color:#141414'>Belle<span style='color:#c8476f'>&amp;</span>Jolie</div><div style='font-size:10px;letter-spacing:4px;color:#a8865a;margin-top:4px'>DU 36 AU 50</div></td></tr>"
     + "<tr><td style='padding:26px 28px'><p style='font-size:15px;color:#222;margin:0 0 12px'>Bonjour "+echapResa(prenom)+",</p>"
-    + "<p style='font-size:14px;color:#444;line-height:1.6;margin:0 0 18px'>Merci pour votre réservation ! Nous la préparons et la gardons de côté pour vous <b>jusqu'au "+lim.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})+"</b> dans notre boutique de <b>"+echapResa(bq.ville)+"</b>. Vous essayez sur place et ne payez que ce que vous gardez.</p>"
+    + "<p style='font-size:14px;color:#444;line-height:1.6;margin:0 0 18px'>"+intro+"</p>"
     + "<table width='100%' cellpadding='0' cellspacing='0'>"+arts+"<tr><td style='padding-top:10px;font-size:14px;font-weight:bold'>Total</td><td style='padding-top:10px;text-align:right;font-size:14px;font-weight:bold'>"+eur(r.total)+"</td></tr></table>"
     + (av.length ? "<div style='background:#fbeeeb;border-left:3px solid #c8476f;padding:14px 16px;margin:22px 0 0'><div style='font-size:11px;letter-spacing:2px;color:#c8476f;margin-bottom:8px'>VOS AVANTAGES</div>"+av.map(x=>"<p style='font-size:14px;color:#333;margin:6px 0;line-height:1.5'>"+x+"</p>").join("")+"<p style='font-size:12px;color:#888;margin:8px 0 0'>Ils seront appliqués en boutique lors de votre passage.</p></div>" : "")
     + (cf && cf.webToken ? "<p style='margin:16px 0 0;font-size:13px'><a href='"+URL_SITE+"#/compte/"+cf.webToken+"' style='color:#c8476f'>Voir tous mes avantages en ligne →</a></p>" : "")
@@ -991,8 +999,10 @@ async function envoyerMailResaWeb(k, r) {
     + "<div style='border-top:1px solid #eee;margin-top:24px;padding-top:16px;font-size:13px;color:#555;line-height:1.6'><b>Belle&amp;Jolie "+echapResa(bq.ville)+"</b>"+(bq.ville==="Chartres"?" — Galerie Monoprix":"")+"<br>"+echapResa(bq.adresse)+"<br><span style='color:#888'>"+echapResa(bq.horaires).replace(/\|/g,"<br>")+"</span></div>"
     + "</td></tr><tr><td style='text-align:center;padding:14px;font-size:10px;color:#aaa'>Merci de ne pas répondre directement à cet e-mail · <a href='mailto:boutiquebelleetjolie@gmail.com' style='color:#993556'>boutiquebelleetjolie@gmail.com</a></td></tr></table></div>";
   try {
-    await emailjs.send(STATE.emailjsServiceId, STATE.emailjsTemplateId, { to_email: email, to_name: prenom, subject: "Votre réservation Belle&Jolie "+bq.ville+" est confirmée", message: html });
-  } catch(e) { console.error("Mail réservation web", e); try { await ref.set({value: {...r, mailEnvoye: ""}}); } catch{} }
+    const sujet = type==="recu" ? "Nous avons bien reçu votre réservation Belle&Jolie" : type==="confirme" ? "Votre réservation Belle&Jolie "+bq.ville+" est confirmée ✓" : "Votre réservation Belle&Jolie : article indisponible";
+    await emailjs.send(STATE.emailjsServiceId, STATE.emailjsTemplateId, { to_email: email, to_name: prenom, subject: sujet, message: html });
+    return true;
+  } catch(e) { console.error("Mail réservation web", e); if(type==="recu") { try { await ref.set({value: {...r, mailEnvoye: ""}}); } catch{} } else alert("⚠️ E-mail non envoyé : prévenez la cliente par téléphone."); return false; }
 }
 // v307 : « Mon compte » sur le site — la cliente demande un lien par e-mail, la caisse le lui envoie
 // et publie ses avantages dans un document au nom secret (web_cpt__<jeton>), rafraîchi régulièrement.
@@ -1080,22 +1090,26 @@ function ouvrirResasWeb() {
     else if(em) fid = "<div style='margin-top:6px;font-size:12px;color:#888'>Pas de compte fidélité avec cet e-mail — pensez à lui en créer un.</div>";
     return "<div style='border:1px solid #ddd;border-radius:10px;padding:10px;margin-bottom:10px;background:" + (r.statut==="nouvelle"?"#fff0f5":"#f6f6f6") + "'>"
       + "<b>" + echapResa(c.nom) + "</b> · <a href='tel:" + echapResa(c.tel) + "'>" + echapResa(c.tel) + "</a>" + (c.email?" · "+echapResa(c.email):"")
-      + "<div style='font-size:12px;color:#666'>Reçue le " + d.toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}) + " · à garder jusqu'au " + lim.toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}) + " · " + (r.statut==="nouvelle"?"<b style='color:#c2185b'>NOUVELLE</b>":"Préparée") + "</div>"
+      + "<div style='font-size:12px;color:#666'>Reçue le " + d.toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}) + " · " + (r.statut==="nouvelle"?"<b style='color:#c2185b'>À VÉRIFIER ET CONFIRMER</b>":"Confirmée — à garder jusqu'au " + new Date(new Date(r.confirmeLe||r.majLe||r.creeLe).getTime()+48*3600e3).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})) + "</div>"
       + fid + "<ul style='margin:6px 0 6px 18px;padding:0'>" + arts + "</ul>"
       + (r.message?"<div style='font-style:italic;font-size:13px'>« " + echapResa(r.message) + " »</div>":"")
       + "<div style='margin-top:4px;font-weight:700'>Total : " + Number(r.total||0).toFixed(2).replace(".",",") + " €</div>"
       + "<div style='display:flex;gap:6px;flex-wrap:wrap;margin-top:8px'>"
-      + (r.statut==="nouvelle"?"<button onclick=\"statutResaWeb('"+k+"','preparee')\" style='padding:8px 10px'>✅ Mise de côté</button>":"")
+      + (r.statut==="nouvelle"?"<button onclick=\"statutResaWeb('"+k+"','preparee')\" style='padding:8px 10px;background:#2e7d32;color:#fff;border:0;border-radius:6px'>✅ Stock vérifié : confirmer à la cliente</button><button onclick=\"statutResaWeb('"+k+"','indispo')\" style='padding:8px 10px'>❌ Article indisponible</button>":"")
       + "<button onclick=\"statutResaWeb('"+k+"','recuperee')\" style='padding:8px 10px'>🛍️ Récupérée</button>"
       + "<button onclick=\"statutResaWeb('"+k+"','annulee')\" style='padding:8px 10px'>✖ Annulée / pas venue</button></div></div>";
   }).join("") || "<p>Aucune réservation en cours.</p>";
   m.innerHTML = "<div style='background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:16px'>"
     + "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px'><h3 style='margin:0'>🌐 Réservations du site</h3><button onclick=\"document.getElementById('modal-resa-web').remove()\" style='border:0;background:none;font-size:22px;cursor:pointer'>✕</button></div>"
-    + "<p style='font-size:12px;color:#666;margin-top:0'>Mettez les articles de côté 48 h. Encaissez normalement en caisse quand la cliente passe.</p>" + lignes + "</div>";
+    + "<p style='font-size:12px;color:#666;margin-top:0'>Vérifiez que les articles sont bien là, mettez-les de côté puis confirmez : la cliente reçoit l'e-mail et a 48 h pour passer. Encaissez normalement quand elle vient.</p>" + lignes + "</div>";
 }
 async function statutResaWeb(k, st) {
   const r = RESA_WEB[k]; if(!r || !_fbDb) return;
-  const v = Object.assign({}, r, {statut: st, majLe: new Date().toISOString(), majPar: (STATE.vendeur&&STATE.vendeur.nom)||""});
+  let mot = "";
+  if(st==="indispo") { mot = prompt("Article indisponible : un petit mot pour la cliente ? (facultatif, ex. « La robe n'existe plus en 46, nous l'avons en 44 et en bleu »)", ""); if(mot===null) return; }
+  if(st==="preparee" && !confirm("Les articles sont bien mis de côté ?\n\nLa cliente va recevoir l'e-mail de confirmation (48 h pour passer).")) return;
+  const v = Object.assign({}, r, {statut: st, majLe: new Date().toISOString(), majPar: (STATE.vendeur&&STATE.vendeur.nom)||""}, st==="preparee" ? {confirmeLe: new Date().toISOString()} : {}, st==="indispo" ? {motIndispo: mot} : {});
+  if(st==="preparee" || st==="indispo") { envoyerMailResaWeb(k, v, st==="preparee" ? "confirme" : "indispo", mot).then(ok => { if(ok && typeof toast==="function") toast("📧 E-mail envoyé à la cliente"); }); }
   RESA_WEB[k] = v; majBoutonResasWeb();
   try { await _fbDb.collection("bellejolie").doc(k).set({value: v}); } catch(e) { alert("Mise à jour impossible : " + e.message); }
 }
