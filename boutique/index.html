@@ -409,7 +409,7 @@ function pageAccueil() {
     <section class="sect"><div class="titre"><h2>Nouveautés</h2><a href="#/c/nouveautes">Tout voir</a></div><div class="grille">${nouv.map(carte).join("")}</div></section>
     <section class="edito"><div class="ph" style="background-image:url('${ed?ed.photo:""}')"></div>
       <div class="tx"><div class="u" style="font-size:11px;color:var(--gris);margin-bottom:16px">Réservez en ligne</div><h3>Choisissez ici,<br>essayez en boutique.</h3>
-      <p>Ajoutez vos coups de cœur à votre sélection et réservez-les gratuitement. Nous les mettons de côté pendant 48 h dans la boutique de votre choix : vous essayez, et vous ne payez que ce que vous gardez.</p>
+      <p>Ajoutez vos coups de cœur à votre sélection et réservez-les gratuitement. Nous les mettons de côté pendant 3 jours dans la boutique de votre choix : vous essayez, et vous ne payez que ce que vous gardez.</p>
       <div><a class="btn btn-n" href="#/reservation">Comment ça marche</a></div></div></section>
     <section class="sect" style="padding-bottom:20px"><div class="bonsplans">
       ${[["vide-dressing","Vide dressing","Pièces uniques à petits prix", ARTICLES.find(x=>x.vd)],["bons-plans","Bons plans","Nos meilleures affaires du moment", ARTICLES.find(estBonPlan)]].map(([u,t,st,x],i)=>`<a class="bp${i?"":" or"}${x?"":" sans"}" href="#/c/${u}" style="${x?`background-image:url('${x.photo}')`:""}"><h3>${t}</h3><p>${st} →</p></a>`).join("")}</div></section>
@@ -551,7 +551,7 @@ function renderProduit(a) {
       ${a.gt?`<div class="note" style="margin-top:12px">Coupe grande taille</div>`:""}
       <div class="dispo">${Object.entries(VILLES).map(([b,v]) => `<div><span class="pt${ou.includes(b)?"":" non"}"></span><b>${v}</b> — ${ou.includes(b)?"disponible":"indisponible"}${ok?"":" (selon taille)"}</div>`).join("")}</div>
       <button class="btn btn-n plein" ${ok&&ou.length?"":"disabled"} onclick="ajouterSel('${esc(a.id)}')">${!ok?(besoinT&&!CHOIX.t?"Choisissez une taille":"Choisissez une couleur"):ou.length?"Ajouter à ma sélection":"Indisponible"}</button>
-      <div class="note">Réservation gratuite et sans engagement. Après vérification du stock, nous mettons l'article de côté 48 h dans la boutique choisie : vous l'essayez et vous réglez sur place.</div>
+      <div class="note">Réservation gratuite et sans engagement. Après vérification du stock, nous mettons l'article de côté 3 jours dans la boutique choisie : vous l'essayez et vous réglez sur place.</div>
     </div></div>
     ${similaires.length?`<section class="sect" style="padding-top:0"><div class="titre"><h2>Vous aimerez aussi</h2></div><div class="grille">${similaires.map(carte).join("")}</div></section>`:""}`;
   if(gx && $("gal")) { $("gal").scrollLeft = gx; pointsGal($("gal")); }
@@ -605,7 +605,7 @@ window.envoyerResa = async () => {
     SEL = []; majCompteur(); ETAPE = "liste";
     $("panneau").innerHTML = `<div class="pn-h"><span>Merci</span><button onclick="ouvrirSel(false)" style="font-size:20px">×</button></div>
       <div class="pn-c" style="text-align:center;padding-top:60px"><div class="u" style="font-size:13px;margin-bottom:18px">Réservation envoyée</div>
-      <p style="color:#555;line-height:1.8">Merci ${esc(n.split(" ")[0])} ! Nous vérifions la disponibilité de vos articles et vous envoyons la confirmation par e-mail (aux heures d'ouverture).<br>Ils vous attendront ensuite 48 h en boutique.</p></div>
+      <p style="color:#555;line-height:1.8">Merci ${esc(n.split(" ")[0])} ! Nous vérifions la disponibilité de vos articles et vous envoyons la confirmation par e-mail (aux heures d'ouverture).<br>Ils vous attendront ensuite 3 jours en boutique.</p></div>
       <div class="pn-f"><a class="btn btn-n plein" href="#/" onclick="ouvrirSel(false)">Continuer</a></div>`;
   } catch(err) { console.error(err); b.disabled = false; b.textContent = "Confirmer la réservation"; toast("Envoi impossible, réessayez dans un instant"); }
 };
@@ -617,8 +617,8 @@ function pageTexte(k) {
     reservation: `<h1>Comment réserver</h1>
       <h2>1. Choisissez</h2><p>Parcourez la collection et ajoutez vos coups de cœur à votre sélection, dans votre taille.</p>
       <h2>2. Réservez</h2><p>Indiquez la boutique de votre choix et vos coordonnées. La réservation est gratuite et sans engagement : aucun paiement en ligne.</p>
-      <h2>3. Essayez en boutique</h2><p>Nous vérifions la disponibilité et vous confirmons la réservation par e-mail. Vos articles vous attendent ensuite 48 h. Vous les essayez et vous ne réglez que ce que vous gardez.</p>
-      <h2>Bon à savoir</h2><p>Nos pièces existent souvent en petites quantités : la disponibilité affichée est mise à jour régulièrement et confirmée lors de notre appel.</p>`,
+      <h2>3. Essayez en boutique</h2><p>Nous vérifions la disponibilité et vous confirmons la réservation par e-mail. Vos articles vous attendent ensuite 3 jours. Vous les essayez et vous ne réglez que ce que vous gardez.</p>
+      <h2>Bon à savoir</h2><p>Nos pièces existent souvent en petites quantités : la disponibilité affichée est mise à jour régulièrement et confirmée par e-mail après vérification en boutique.</p>`,
     mentions: `<h1>Mentions légales</h1>
       <h2>Éditeur du site</h2><p>Belle&amp;Jolie — société par actions simplifiée unipersonnelle (SASU)${META&&META.siret?`<br>SIRET : ${esc(META.siret)}`:""}${META&&META.siege?`<br>Siège social : ${esc(META.siege)}`:""}</p>
       <p>Boutiques : ${bq.map(b=>esc(b.adresse)).join(" · ")}</p>

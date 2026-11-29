@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v309";
+const APP_VERSION = "v310";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -980,7 +980,7 @@ async function envoyerMailResaWeb(k, r, type="recu", motCle="") {
   let tokCf = ""; if(cf) { try { tokCf = await jetonClient(cf); await publierCompteWeb(cf); } catch(e) {} }
   const prenom = (cf && cf.prenom) || String(c.nom||"").split(" ")[0] || "";
   const bq = ADRESSES_BOUTIQUES.find(b => (BOUTIQUES.find(x=>x.id===r.boutique)||{}).nom===b.ville) || ADRESSES_BOUTIQUES[r.boutique==="boutique_2"?1:0];
-  const lim = new Date(Date.now()+48*3600e3);
+  const lim = new Date(Date.now()+DUREE_RESA_H*3600e3);
   const av = avantagesClientTexte(cf);
   const intro = type==="recu"
       ? "Merci pour votre réservation ! Nous l'avons bien reçue et <b>nous vérifions la disponibilité de vos articles</b> dans notre boutique de <b>"+echapResa(bq.ville)+"</b>. Vous recevrez un e-mail de confirmation très vite (aux heures d'ouverture)."
@@ -1006,6 +1006,7 @@ async function envoyerMailResaWeb(k, r, type="recu", motCle="") {
 }
 // v307 : « Mon compte » sur le site — la cliente demande un lien par e-mail, la caisse le lui envoie
 // et publie ses avantages dans un document au nom secret (web_cpt__<jeton>), rafraîchi régulièrement.
+const DUREE_RESA_H = 72; // durée de mise de côté des réservations du site (3 jours)
 const URL_SITE = "https://boutiquebelleetjolie-droid.github.io/bellejolie-caisse/boutique/";
 const jetonAleatoire = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,"0")).join("");
 function contenuCompteWeb(cf) {
@@ -1093,7 +1094,7 @@ function ouvrirResasWeb() {
     m.onclick = e => { if(e.target===m) m.remove(); }; document.body.appendChild(m); }
   const l = resasWebOuvertes();
   const lignes = l.map(([k,r]) => {
-    const d = new Date(r.creeLe||Date.now()), lim = new Date(d.getTime()+48*3600e3);
+    const d = new Date(r.creeLe||Date.now()), lim = new Date(d.getTime()+DUREE_RESA_H*3600e3);
     const arts = (r.articles||[]).map(a => "<li>" + echapResa(a.nom) + (a.taille?" — T."+echapResa(a.taille):"") + (a.couleur?" — "+echapResa(a.couleur):"") + " · " + Number(a.prix||0).toFixed(2).replace(".",",") + " € <small style='color:#888'>(" + echapResa(a.id) + ")</small></li>").join("");
     const c = r.client||{};
     const em = normStr(c.email||"").trim();
@@ -1103,7 +1104,7 @@ function ouvrirResasWeb() {
     else if(em) fid = "<div style='margin-top:6px;font-size:12px;color:#888'>Pas de compte fidélité avec cet e-mail — pensez à lui en créer un.</div>";
     return "<div style='border:1px solid #ddd;border-radius:10px;padding:10px;margin-bottom:10px;background:" + (r.statut==="nouvelle"?"#fff0f5":"#f6f6f6") + "'>"
       + "<b>" + echapResa(c.nom) + "</b> · <a href='tel:" + echapResa(c.tel) + "'>" + echapResa(c.tel) + "</a>" + (c.email?" · "+echapResa(c.email):"")
-      + "<div style='font-size:12px;color:#666'>Reçue le " + d.toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}) + " · " + (r.statut==="nouvelle"?"<b style='color:#c2185b'>À VÉRIFIER ET CONFIRMER</b>":"Confirmée — à garder jusqu'au " + new Date(new Date(r.confirmeLe||r.majLe||r.creeLe).getTime()+48*3600e3).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})) + "</div>"
+      + "<div style='font-size:12px;color:#666'>Reçue le " + d.toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}) + " · " + (r.statut==="nouvelle"?"<b style='color:#c2185b'>À VÉRIFIER ET CONFIRMER</b>":"Confirmée — à garder jusqu'au " + new Date(new Date(r.confirmeLe||r.majLe||r.creeLe).getTime()+DUREE_RESA_H*3600e3).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})) + "</div>"
       + fid + "<ul style='margin:6px 0 6px 18px;padding:0'>" + arts + "</ul>"
       + (r.message?"<div style='font-style:italic;font-size:13px'>« " + echapResa(r.message) + " »</div>":"")
       + "<div style='margin-top:4px;font-weight:700'>Total : " + Number(r.total||0).toFixed(2).replace(".",",") + " €</div>"
@@ -1114,13 +1115,13 @@ function ouvrirResasWeb() {
   }).join("") || "<p>Aucune réservation en cours.</p>";
   m.innerHTML = "<div style='background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:16px'>"
     + "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px'><h3 style='margin:0'>🌐 Réservations du site</h3><button onclick=\"document.getElementById('modal-resa-web').remove()\" style='border:0;background:none;font-size:22px;cursor:pointer'>✕</button></div>"
-    + "<p style='font-size:12px;color:#666;margin-top:0'>Vérifiez que les articles sont bien là, mettez-les de côté puis confirmez : la cliente reçoit l'e-mail et a 48 h pour passer. Encaissez normalement quand elle vient.</p>" + lignes + "</div>";
+    + "<p style='font-size:12px;color:#666;margin-top:0'>Vérifiez que les articles sont bien là, mettez-les de côté puis confirmez : la cliente reçoit l'e-mail et a 3 jours pour passer. Encaissez normalement quand elle vient.</p>" + lignes + "</div>";
 }
 async function statutResaWeb(k, st) {
   const r = RESA_WEB[k]; if(!r || !_fbDb) return;
   let mot = "";
   if(st==="indispo") { mot = prompt("Article indisponible : un petit mot pour la cliente ? (facultatif, ex. « La robe n'existe plus en 46, nous l'avons en 44 et en bleu »)", ""); if(mot===null) return; }
-  if(st==="preparee" && !confirm("Les articles sont bien mis de côté ?\n\nLa cliente va recevoir l'e-mail de confirmation (48 h pour passer).")) return;
+  if(st==="preparee" && !confirm("Les articles sont bien mis de côté ?\n\nLa cliente va recevoir l'e-mail de confirmation (3 jours pour passer).")) return;
   const v = Object.assign({}, r, {statut: st, majLe: new Date().toISOString(), majPar: (STATE.vendeur&&STATE.vendeur.nom)||""}, st==="preparee" ? {confirmeLe: new Date().toISOString()} : {}, st==="indispo" ? {motIndispo: mot} : {});
   if(st==="preparee" || st==="indispo") { envoyerMailResaWeb(k, v, st==="preparee" ? "confirme" : "indispo", mot).then(ok => { if(ok && typeof toast==="function") toast("📧 E-mail envoyé à la cliente"); }); }
   RESA_WEB[k] = v; majBoutonResasWeb();
