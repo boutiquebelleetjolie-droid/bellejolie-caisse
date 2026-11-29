@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v305";
+const APP_VERSION = "v306";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -973,10 +973,15 @@ function ouvrirResasWeb() {
     const d = new Date(r.creeLe||Date.now()), lim = new Date(d.getTime()+48*3600e3);
     const arts = (r.articles||[]).map(a => "<li>" + echapResa(a.nom) + (a.taille?" — T."+echapResa(a.taille):"") + (a.couleur?" — "+echapResa(a.couleur):"") + " · " + Number(a.prix||0).toFixed(2).replace(".",",") + " € <small style='color:#888'>(" + echapResa(a.id) + ")</small></li>").join("");
     const c = r.client||{};
+    const em = normStr(c.email||"").trim();
+    const cf = em ? (STATE.clients||[]).find(x => normStr(x.email||"").trim()===em) : null;
+    let fid = "";
+    if(cf) { try { fid = "<div style='margin-top:6px;font-size:13px'>⭐ Cliente fidélité : <b>"+echapResa(((cf.prenom||"")+" "+(cf.nom||"")).trim())+"</b></div>"+barreFideliteHtml(cf.id); } catch(e) { fid = "<div style='margin-top:6px;font-size:13px'>⭐ Cliente fidélité : <b>"+echapResa(((cf.prenom||"")+" "+(cf.nom||"")).trim())+"</b></div>"; } }
+    else if(em) fid = "<div style='margin-top:6px;font-size:12px;color:#888'>Pas de compte fidélité avec cet e-mail — pensez à lui en créer un.</div>";
     return "<div style='border:1px solid #ddd;border-radius:10px;padding:10px;margin-bottom:10px;background:" + (r.statut==="nouvelle"?"#fff0f5":"#f6f6f6") + "'>"
       + "<b>" + echapResa(c.nom) + "</b> · <a href='tel:" + echapResa(c.tel) + "'>" + echapResa(c.tel) + "</a>" + (c.email?" · "+echapResa(c.email):"")
       + "<div style='font-size:12px;color:#666'>Reçue le " + d.toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}) + " · à garder jusqu'au " + lim.toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}) + " · " + (r.statut==="nouvelle"?"<b style='color:#c2185b'>NOUVELLE</b>":"Préparée") + "</div>"
-      + "<ul style='margin:6px 0 6px 18px;padding:0'>" + arts + "</ul>"
+      + fid + "<ul style='margin:6px 0 6px 18px;padding:0'>" + arts + "</ul>"
       + (r.message?"<div style='font-style:italic;font-size:13px'>« " + echapResa(r.message) + " »</div>":"")
       + "<div style='margin-top:4px;font-weight:700'>Total : " + Number(r.total||0).toFixed(2).replace(".",",") + " €</div>"
       + "<div style='display:flex;gap:6px;flex-wrap:wrap;margin-top:8px'>"

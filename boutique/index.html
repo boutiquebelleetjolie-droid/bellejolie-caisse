@@ -500,6 +500,7 @@ function renderSel() {
       <label class="champ"><span>Prénom et nom</span><input id="fN" autocomplete="name" required></label>
       <label class="champ"><span>Téléphone</span><input id="fT" type="tel" autocomplete="tel" required></label>
       <label class="champ"><span>E-mail</span><input id="fE" type="email" autocomplete="email"></label>
+      <div style="font-size:11.5px;color:var(--gris);margin:-6px 0 12px">Cliente fidèle ? Indiquez l'e-mail de votre compte fidélité : vos avantages seront appliqués en boutique.</div>
       <label class="champ"><span>Message (facultatif)</span><textarea id="fM" rows="2"></textarea></label>
       <label class="case"><input type="checkbox" id="fC"> J'accepte que Belle&amp;Jolie utilise ces informations pour traiter ma réservation et me recontacter. <a href="#/confidentialite" onclick="ouvrirSel(false)" style="text-decoration:underline">En savoir plus</a></label>
     </div>` : "";
@@ -511,6 +512,7 @@ window.envoyerResa = async () => {
   const n = $("fN").value.trim(), t = $("fT").value.trim(), e = $("fE").value.trim();
   if(n.length < 2) return toast("Indiquez votre nom");
   if(t.replace(/\D/g,"").length < 10) return toast("Indiquez un téléphone valide");
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return toast("Indiquez une adresse e-mail valide");
   if(!$("fC").checked) return toast("Merci d'accepter le traitement de vos informations");
   const b = $("btnResa"); b.disabled = true; b.textContent = "Envoi…";
   const id = "web_resa__" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2,7);
