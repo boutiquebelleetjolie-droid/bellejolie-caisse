@@ -138,6 +138,8 @@
   .ft h5{font-weight:400;font-size:11px;letter-spacing:.26em;text-transform:uppercase;margin-bottom:14px}
   .ft p,.ft a{color:#555;display:block;line-height:1.9}
   .ft a:hover{color:var(--noir)}
+  .rs{display:flex;gap:14px;margin-top:4px}.rs a{display:inline-flex!important;width:40px;height:40px;align-items:center;justify-content:center;border:1px solid var(--ligne);border-radius:50%;color:var(--noir)!important;line-height:1}
+  .rs a:hover{background:var(--noir);color:#fff!important}
   .copy{border-top:1px solid #e2ddd6;padding-top:20px;color:var(--gris);font-size:11px;letter-spacing:.1em;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
   .page-txt{max-width:760px;margin:0 auto;padding:50px 28px 80px;font-size:14px;color:#333}
   .page-txt h1{font-weight:400;font-size:15px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:28px}
@@ -161,6 +163,14 @@
     .heros{height:72vh}.heros-img{grid-template-columns:1fr}.heros-img div:nth-child(2){display:none}
     .menu-mob{display:block;position:fixed;inset:0;background:#fff;z-index:110;padding:80px 28px;transform:translateX(-100%);transition:transform .3s}
     .menu-mob.ouvert{transform:none}
+    .menu-mob{overflow-y:auto}
+    .mm-cat summary{font-size:14px;letter-spacing:.24em;text-transform:uppercase;padding:14px 0;border-bottom:1px solid var(--ligne);cursor:pointer;list-style:none}
+    .mm-cat summary::after{content:"+";float:right}.mm-cat[open] summary::after{content:"–"}
+    .menu-mob .mm-cat a{font-size:12px;padding:11px 0 11px 16px;color:#555}
+    .mm-bq{margin:26px 0 18px}
+    .menu-mob a.mm-adr{display:flex;gap:10px;align-items:flex-start;font-size:13px;letter-spacing:0;text-transform:none;border:0;padding:8px 0;color:#555;line-height:1.5}
+    .mm-adr svg{flex:none;margin-top:3px}
+    .menu-mob .rs a{padding:0;border:1px solid var(--ligne)}
     .menu-mob a{display:block;font-size:14px;letter-spacing:.24em;text-transform:uppercase;padding:14px 0;border-bottom:1px solid var(--ligne)}
   }
 </style>
@@ -198,6 +208,23 @@ firebase.initializeApp({apiKey:"AIzaSyCvVw95lpAgkt6Gj2yTlUxgNNJX-0uL4qo",authDom
 const db = firebase.firestore(), COL = db.collection("bellejolie");
 const VILLES = {boutique_1:"Chartres", boutique_2:"Dreux"};
 let META = null, ARTICLES = [], SEL = [];
+const DEFAUT = {
+  boutiques: [
+    {ville:"Chartres", adresse:"12 rue du Bois Merrain, 28000 Chartres", horaires:(new Date() >= new Date(2027,0,1)) ? "Mar–Sam : 10h00–18h30" : "Lun : 13h30–18h30 | Mar–Sam : 10h00–18h30"},
+    {ville:"Dreux", adresse:"31 place Rotrou, 28100 Dreux", horaires:"Mar & Jeu : 10h00–13h00 / 14h00–18h30 | Mer, Ven, Sam : 10h00–18h30"}],
+  reseaux: {instagram:"https://www.instagram.com/boutiquebellejolie", facebook:"https://www.facebook.com/share/19JRJPEMJZ/", tiktok:"https://www.tiktok.com/@bellejolie28"}
+};
+const CATS_DEFAUT = ["Robes","Hauts","Pulls & Gilets","Pantalons","Jupes","Vestes","Manteaux","Accessoires","Bijoux"];
+const ICO = {
+  instagram:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1" fill="currentColor" stroke="none"/></svg>',
+  facebook:'<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21h3.1z"/></svg>',
+  tiktok:'<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M16.6 3c.3 2.1 1.6 3.6 3.9 3.8v3c-1.4.1-2.7-.3-3.9-1.1v6.1c0 3.4-2.6 5.7-5.8 5.7-3.1 0-5.6-2.4-5.6-5.5 0-3.4 3-5.9 6.5-5.3v3.1c-1.6-.4-3.3.6-3.3 2.2 0 1.3 1.1 2.3 2.4 2.3 1.5 0 2.6-1 2.6-2.8V3h3.2z"/></svg>',
+  pin:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'
+};
+const bqs = () => (META&&META.boutiques&&META.boutiques.length) ? META.boutiques : DEFAUT.boutiques;
+const rss = () => Object.assign({}, DEFAUT.reseaux, (META&&META.reseaux)||{});
+const mapsUrl = b => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Belle&Jolie " + b.adresse);
+function icoReseaux() { const r = rss(); return '<div class="rs">' + [["instagram","Instagram"],["facebook","Facebook"],["tiktok","TikTok"]].filter(x=>r[x[0]]).map(([k,n])=>`<a href="${esc(r[k])}" target="_blank" rel="noopener" aria-label="${n}" title="${n}">${ICO[k]}</a>`).join("") + '</div>'; }
 try { SEL = JSON.parse(localStorage.getItem("bj_site_sel")||"[]"); } catch(e) { SEL = []; }
 const $ = id => document.getElementById(id);
 const esc = t => String(t==null?"":t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -212,7 +239,7 @@ const idbSet = (k, v) => idb().then(d => new Promise(r => { const t = d.transact
 async function charger() {
   try {
     const m = await COL.doc("site_meta").get();
-    if(!m.exists) { $("app").innerHTML = '<div class="chargement">La collection arrive très bientôt.</div>'; return; }
+    if(!m.exists) { pied(); navs(); $("app").innerHTML = '<div class="chargement">La collection arrive très bientôt.</div>' + `<section class="sect">${boutiquesHTML()}</section>`; return; }
     META = m.data().value;
     const cache = await idbGet("cat");
     if(cache && cache.version === META.version) ARTICLES = cache.articles;
@@ -224,7 +251,7 @@ async function charger() {
   } catch(e) {
     console.error(e);
     const cache = await idbGet("cat"); if(cache) ARTICLES = cache.articles;
-    if(!ARTICLES.length) { $("app").innerHTML = '<div class="chargement">Le site est momentanément indisponible. Merci de réessayer plus tard.</div>'; return; }
+    if(!ARTICLES.length) { pied(); navs(); $("app").innerHTML = '<div class="chargement">Le site est momentanément indisponible. Merci de réessayer plus tard.</div>' + `<section class="sect">${boutiquesHTML()}</section>`; return; }
   }
   SEL = SEL.filter(s => ARTICLES.some(a => a.id===s.id));
   pied(); majCompteur(); route();
@@ -232,13 +259,18 @@ async function charger() {
 
 // ── Navigation ──
 const ORDRE_CATS = ["Robes","Hauts","Pulls & Gilets","Pantalons","Jupes","Ensembles","Combinaisons","Vestes","Manteaux","Shorts","Chaussures","Accessoires","Bijoux","Foulards","Chaussettes","Beauté","Décoration"];
-function catsPresentes() { const s = new Set(ARTICLES.map(a=>a.cat).filter(Boolean)); return ORDRE_CATS.filter(c=>s.has(c)).concat([...s].filter(c=>!ORDRE_CATS.includes(c))); }
+function catsPresentes() { if(!ARTICLES.length) return CATS_DEFAUT; const s = new Set(ARTICLES.map(a=>a.cat).filter(Boolean)); return ORDRE_CATS.filter(c=>s.has(c)).concat([...s].filter(c=>!ORDRE_CATS.includes(c))); }
 function navs() {
   const liens = [['#/c/nouveautes','Nouveautés'],['#/c/tout','Tout voir']].concat(catsPresentes().map(c=>['#/c/'+enc(c), c]));
   if(ARTICLES.some(a=>a.prixAvant)) liens.push(['#/c/bonnes-affaires','Bonnes affaires']);
   const h = location.hash;
   $("nav").innerHTML = liens.map(([u,t]) => `<a class="lien${h===u?' actif':''}" href="${u}">${esc(t)}</a>`).join("");
-  $("navMob").innerHTML = liens.concat([['#/boutiques','Nos boutiques'],['#/reservation','Comment réserver']]).map(([u,t]) => `<a href="${u}" onclick="menuMob(false)">${esc(t)}</a>`).join("");
+  const lk = ([u,t]) => `<a href="${u}" onclick="menuMob(false)">${esc(t)}</a>`;
+  $("navMob").innerHTML = liens.slice(0,2).map(lk).join("")
+    + `<details class="mm-cat" open><summary>Catégories</summary>${liens.slice(2).map(lk).join("")}</details>`
+    + [['#/boutiques','Nos boutiques'],['#/reservation','Comment réserver']].map(lk).join("")
+    + `<div class="mm-bq">${bqs().map(b=>`<a class="mm-adr" href="${mapsUrl(b)}" target="_blank" rel="noopener">${ICO.pin}<span><b>${esc(b.ville)}</b><br>${esc(b.adresse)}</span></a>`).join("")}</div>`
+    + icoReseaux();
 }
 window.menuMob = o => $("menuMob").classList.toggle("ouvert", o);
 window.addEventListener("hashchange", route);
@@ -285,7 +317,7 @@ function pageAccueil() {
     <section class="sect" style="padding-top:20px">${boutiquesHTML()}</section>`;
 }
 function boutiquesHTML() {
-  const bq = (META&&META.boutiques)||[];
+  const bq = bqs();
   return `<div class="titre"><h2>Nos boutiques</h2></div><div class="bqs">${bq.map(b=>`<div class="bq"><h4>Belle&amp;Jolie ${esc(b.ville)}</h4><p>${esc(b.adresse)}</p><p style="margin-top:10px;color:var(--gris)">${esc(b.horaires).replace(/\|/g,"<br>")}</p><p style="margin-top:16px"><a class="lien" style="font-size:11px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${enc("Belle&Jolie "+b.adresse)}">Itinéraire</a></p></div>`).join("")}</div>`;
 }
 function pageBoutiques() { $("app").innerHTML = `<section class="sect">${boutiquesHTML()}</section>`; }
@@ -422,9 +454,8 @@ function pageTexte(k) {
   $("app").innerHTML = `<div class="page-txt">${T[k]||""}</div>`;
 }
 function pied() {
-  const bq = (META&&META.boutiques)||[], rs = (META&&META.reseaux)||{};
-  $("ftBq").innerHTML = `<h5>Nos boutiques</h5>` + bq.map(b=>`<p><span style="color:var(--noir)">${esc(b.ville)}</span><br>${esc(b.adresse)}</p>`).join("");
-  $("ftRs").innerHTML = `<h5>Suivez-nous</h5>` + [["Instagram",rs.instagram],["Facebook",rs.facebook],["TikTok",rs.tiktok]].filter(x=>x[1]).map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join("");
+  $("ftBq").innerHTML = `<h5>Nos boutiques</h5>` + bqs().map(b=>`<a href="${mapsUrl(b)}" target="_blank" rel="noopener" style="margin-bottom:8px"><span style="color:var(--noir)">${esc(b.ville)}</span><br>${esc(b.adresse)}</a>`).join("");
+  $("ftRs").innerHTML = `<h5>Suivez-nous</h5>` + icoReseaux();
   $("an").textContent = new Date().getFullYear();
 }
 let _tt; function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(_tt); _tt = setTimeout(()=>el.classList.remove("on"), 2200); }
