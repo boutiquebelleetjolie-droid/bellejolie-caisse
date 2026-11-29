@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "29/11 · v300 (bon flyer -5 € des 30 €)";
+const APP_VERSION = "29/11 · v301 (carte cadeau pochette 17x12, pointilles)";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -6688,9 +6688,14 @@ window.imprimerCartesCadeau = () => {
   doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Bon cadeau Belle&amp;Jolie</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
     <style>@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}
-    .page{width:210mm;height:296mm;display:flex;align-items:center;justify-content:center;page-break-after:always;break-after:page}
-    .page:last-child{page-break-after:auto;break-after:auto}${CSS_CARTE_CADEAU}</style></head>
-    <body>${chqs.map(c=>`<div class="page">${carteCadeauHTML(c)}</div>`).join("")}</body></html>`);
+    .page{width:210mm;height:296mm;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;page-break-after:always;break-after:page}
+    .page:last-child{page-break-after:auto;break-after:auto}
+    /* v301 : carte réduite pour une pochette 17 × 12 cm (≈ 16,2 × 11,8 cm découpée), pointillés de découpe, 2 cartes par page */
+    .cc-cut{position:relative;border:0.35mm dashed #888;padding:1.6mm;box-sizing:content-box}
+    .cc-cut .cc-zoom{zoom:0.88}
+    .cc-ciseaux{position:absolute;top:-2.6mm;left:6mm;background:#fff;font-size:3.5mm;color:#888;line-height:1;padding:0 1mm}
+    ${CSS_CARTE_CADEAU}</style></head>
+    <body>${(() => { const pages = []; for(let i=0;i<chqs.length;i+=2) pages.push(chqs.slice(i,i+2)); return pages.map(pg=>`<div class="page">${pg.map(c=>`<div class="cc-cut"><span class="cc-ciseaux">✂</span><div class="cc-zoom">${carteCadeauHTML(c)}</div></div>`).join("")}</div>`).join(""); })()}</body></html>`);
   doc.close();
   let fait = false;
   const lancer = () => { if(fait) return; fait = true;
