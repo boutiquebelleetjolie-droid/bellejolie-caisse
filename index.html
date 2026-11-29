@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v306";
+const APP_VERSION = "v307";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -942,7 +942,7 @@ function ecouterResasWeb() {
   _fbDb.collection("bellejolie").where(FP, ">=", pre).where(FP, "<", pre+"").onSnapshot(snap => {
     snap.docChanges().forEach(ch => {
       if(ch.type==="removed") delete RESA_WEB[ch.doc.id];
-      else { const x = ch.doc.data(); if(x && x.value) RESA_WEB[ch.doc.id] = x.value; }
+      else { const x = ch.doc.data(); if(x && x.value) { RESA_WEB[ch.doc.id] = x.value; if(ch.type==="added" && !x.value.mailEnvoye && x.value.statut==="nouvelle") setTimeout(() => envoyerMailResaWeb(ch.doc.id, x.value).catch(e=>console.warn(e)), 1500 + Math.random()*4000); } }
     });
     majBoutonResasWeb();
   }, err => console.error("Écoute réservations web:", err));
@@ -950,6 +950,106 @@ function ecouterResasWeb() {
 function resasWebOuvertes() {
   return Object.entries(RESA_WEB).filter(([k,r]) => r.boutique===BOUTIQUE_ID_ACTUEL && (r.statut==="nouvelle"||r.statut==="preparee"))
     .sort((a,b) => (a[1].creeLe||"").localeCompare(b[1].creeLe||""));
+}
+// v307 : e-mail de confirmation à la cliente (avec ses avantages fidélité), envoyé une seule fois par un seul appareil
+function avantagesClientTexte(cf) {
+  const l = [], now = Date.now(), J90 = 90*864e5;
+  if(cf) {
+    if(cf.bonFid20Disponible && now - new Date(cf.bonFid20Disponible) < J90) l.push("🎯 Votre remise fidélité de <b>−"+((cf.nbUtilisationsFid20||0)>=3?25:20)+" %</b> est disponible sur votre prochain achat.");
+    else if(cf.bonFid15Disponible && now - new Date(cf.bonFid15Disponible) < J90) l.push("🎀 Votre remise fidélité de <b>−15 %</b> est disponible sur votre prochain achat.");
+    else { try { const pf = profilFidelite(cf.id, 0); if(pf.programme===1) { const n = pf.nb40Total%8; if(n>=7) l.push("🎯 Encore 1 passage de 40 € ou plus et vous profitez de <b>−20 %</b> !"); else if(n>0) l.push("🎯 Carte fidélité : <b>"+n+"/8</b> passages de 40 € ou plus."); } } catch(e) {} }
+    (STATE.avoirs||[]).filter(a => a.clientId===cf.id && !a.utilise && (parseFloat(a.solde)||0)>0 && !statutExpirationAvoir(a).bloque && (!a.date || new Date(a.date)<=new Date()))
+      .forEach(a => l.push(labelTypeAvoir(a.typeAvoir, a.source)+" : <b>"+eur(parseFloat(a.solde))+"</b> à utiliser en boutique"+(a.expiration?" (jusqu'au "+new Date(a.expiration).toLocaleDateString("fr-FR")+")":"")+"."));
+  }
+  if(typeof bonFlyerActif==="function" && bonFlyerActif()) l.push("🎁 Offre du moment : <b>5 € offerts dès 30 € d'achat</b> jusqu'au "+BON_FLYER.fin.toLocaleDateString("fr-FR")+".");
+  return l;
+}
+async function envoyerMailResaWeb(k, r) {
+  const c = r.client||{}, email = String(c.email||"").trim().toLowerCase();
+  if(!email || r.mailEnvoye || r.boutique!==BOUTIQUE_ID_ACTUEL) return;
+  if(Date.now() - new Date(r.creeLe||0).getTime() > 24*3600e3) return;
+  if(!(await assurerConfigEmailjs())) return;
+  const ref = _fbDb.collection("bellejolie").doc(k);
+  let moi = false;
+  try { moi = await _fbDb.runTransaction(async t => { const d = await t.get(ref); const v = d.exists ? d.data().value : null; if(!v || v.mailEnvoye) return false; t.set(ref, {value: {...v, mailEnvoye: DEVICE_ID}}); return true; }); } catch(e) { console.warn("verrou mail résa", e); return; }
+  if(!moi) return;
+  const cf = (STATE.clients||[]).find(x => normStr(x.email||"").trim()===normStr(email));
+  if(cf) { try { if(!cf.webToken) { cf.webToken = jetonAleatoire(); cf.majLe = new Date().toISOString(); lsSet("bj_clients", STATE.clients); } await publierCompteWeb(cf); } catch(e) {} }
+  const prenom = (cf && cf.prenom) || String(c.nom||"").split(" ")[0] || "";
+  const bq = ADRESSES_BOUTIQUES.find(b => (BOUTIQUES.find(x=>x.id===r.boutique)||{}).nom===b.ville) || ADRESSES_BOUTIQUES[r.boutique==="boutique_2"?1:0];
+  const lim = new Date(new Date(r.creeLe).getTime()+48*3600e3);
+  const av = avantagesClientTexte(cf);
+  const arts = (r.articles||[]).map(a => "<tr><td style='padding:6px 0;border-bottom:1px solid #f0e6e3;font-size:14px;color:#222'>"+echapResa(a.nom)+(a.taille?" — T. "+echapResa(a.taille):"")+(a.couleur?" — "+echapResa(a.couleur):"")+"</td><td style='padding:6px 0;border-bottom:1px solid #f0e6e3;text-align:right;font-size:14px;color:#222;white-space:nowrap'>"+eur(a.prix)+"</td></tr>").join("");
+  const html = "<div style='background:#f7f1ea;padding:24px 10px;font-family:Helvetica,Arial,sans-serif'><table align='center' cellpadding='0' cellspacing='0' style='max-width:560px;width:100%;background:#fff'>"
+    + "<tr><td style='background:#f3dcd8;text-align:center;padding:22px'><div style='font-family:Georgia,serif;font-size:30px;color:#141414'>Belle<span style='color:#c8476f'>&amp;</span>Jolie</div><div style='font-size:10px;letter-spacing:4px;color:#a8865a;margin-top:4px'>DU 36 AU 50</div></td></tr>"
+    + "<tr><td style='padding:26px 28px'><p style='font-size:15px;color:#222;margin:0 0 12px'>Bonjour "+echapResa(prenom)+",</p>"
+    + "<p style='font-size:14px;color:#444;line-height:1.6;margin:0 0 18px'>Merci pour votre réservation ! Nous la préparons et la gardons de côté pour vous <b>jusqu'au "+lim.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})+"</b> dans notre boutique de <b>"+echapResa(bq.ville)+"</b>. Vous essayez sur place et ne payez que ce que vous gardez.</p>"
+    + "<table width='100%' cellpadding='0' cellspacing='0'>"+arts+"<tr><td style='padding-top:10px;font-size:14px;font-weight:bold'>Total</td><td style='padding-top:10px;text-align:right;font-size:14px;font-weight:bold'>"+eur(r.total)+"</td></tr></table>"
+    + (av.length ? "<div style='background:#fbeeeb;border-left:3px solid #c8476f;padding:14px 16px;margin:22px 0 0'><div style='font-size:11px;letter-spacing:2px;color:#c8476f;margin-bottom:8px'>VOS AVANTAGES</div>"+av.map(x=>"<p style='font-size:14px;color:#333;margin:6px 0;line-height:1.5'>"+x+"</p>").join("")+"<p style='font-size:12px;color:#888;margin:8px 0 0'>Ils seront appliqués en boutique lors de votre passage.</p></div>" : "")
+    + (cf && cf.webToken ? "<p style='margin:16px 0 0;font-size:13px'><a href='"+URL_SITE+"#/compte/"+cf.webToken+"' style='color:#c8476f'>Voir tous mes avantages en ligne →</a></p>" : "")
+    + (!cf ? "<p style='font-size:13px;color:#666;margin:20px 0 0;line-height:1.5'>Pas encore de compte fidélité ? Demandez-le en boutique : <b>5 € offerts</b> en bienvenue et des remises à chaque palier.</p>" : "")
+    + "<div style='border-top:1px solid #eee;margin-top:24px;padding-top:16px;font-size:13px;color:#555;line-height:1.6'><b>Belle&amp;Jolie "+echapResa(bq.ville)+"</b>"+(bq.ville==="Chartres"?" — Galerie Monoprix":"")+"<br>"+echapResa(bq.adresse)+"<br><span style='color:#888'>"+echapResa(bq.horaires).replace(/\|/g,"<br>")+"</span></div>"
+    + "</td></tr><tr><td style='text-align:center;padding:14px;font-size:10px;color:#aaa'>Merci de ne pas répondre directement à cet e-mail · <a href='mailto:boutiquebelleetjolie@gmail.com' style='color:#993556'>boutiquebelleetjolie@gmail.com</a></td></tr></table></div>";
+  try {
+    await emailjs.send(STATE.emailjsServiceId, STATE.emailjsTemplateId, { to_email: email, to_name: prenom, subject: "Votre réservation Belle&Jolie "+bq.ville+" est confirmée", message: html });
+  } catch(e) { console.error("Mail réservation web", e); try { await ref.set({value: {...r, mailEnvoye: ""}}); } catch{} }
+}
+// v307 : « Mon compte » sur le site — la cliente demande un lien par e-mail, la caisse le lui envoie
+// et publie ses avantages dans un document au nom secret (web_cpt__<jeton>), rafraîchi régulièrement.
+const URL_SITE = "https://boutiquebelleetjolie-droid.github.io/bellejolie-caisse/boutique/";
+const jetonAleatoire = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,"0")).join("");
+function contenuCompteWeb(cf) {
+  let carte = null; try { const pf = profilFidelite(cf.id, 0); carte = pf.programme===1 ? {type:20, n: pf.nb40Total%8, sur:8} : {type:15, n: Math.min(pf.nbSous40,6), sur:6}; } catch(e) {}
+  return {prenom: cf.prenom||"", avantages: avantagesClientTexte(cf), carte, maj: new Date().toISOString()};
+}
+const _sigCpt = {};
+async function publierCompteWeb(cf) {
+  if(!cf || !cf.webToken || !_fbDb) return;
+  const v = contenuCompteWeb(cf), sig = JSON.stringify({...v, maj: ""});
+  if(_sigCpt[cf.webToken]===sig) return;
+  await _fbDb.collection("bellejolie").doc("web_cpt__"+cf.webToken).set({value: v});
+  _sigCpt[cf.webToken] = sig;
+}
+setInterval(() => { if(!_fbDb) return; (STATE.clients||[]).filter(c => c.webToken).forEach(c => publierCompteWeb(c).catch(()=>{})); }, 20*60*1000);
+let _cptTraitesJour = {j:"", n:0};
+async function traiterDemandeCompte(k, r) {
+  if(!r || r.traite || Date.now() - new Date(r.creeLe||0).getTime() > 6*3600e3) return;
+  const j = new Date().toDateString(); if(_cptTraitesJour.j!==j) _cptTraitesJour = {j, n:0};
+  if(_cptTraitesJour.n >= 60) return;
+  if(!(await assurerConfigEmailjs())) return;
+  const ref = _fbDb.collection("bellejolie").doc(k);
+  let moi = false;
+  try { moi = await _fbDb.runTransaction(async t => { const d = await t.get(ref); const v = d.exists ? d.data().value : null; if(!v || v.traite) return false; t.set(ref, {value: {...v, traite: DEVICE_ID}}); return true; }); } catch(e) { return; }
+  if(!moi) return;
+  _cptTraitesJour.n++;
+  const email = String(r.email||"").trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+  const cf = (STATE.clients||[]).find(x => normStr(x.email||"").trim()===normStr(email));
+  const entete = "<div style='background:#f7f1ea;padding:24px 10px;font-family:Helvetica,Arial,sans-serif'><table align='center' cellpadding='0' cellspacing='0' style='max-width:560px;width:100%;background:#fff'><tr><td style='background:#f3dcd8;text-align:center;padding:22px'><div style='font-family:Georgia,serif;font-size:30px;color:#141414'>Belle<span style='color:#c8476f'>&amp;</span>Jolie</div><div style='font-size:10px;letter-spacing:4px;color:#a8865a;margin-top:4px'>DU 36 AU 50</div></td></tr><tr><td style='padding:26px 28px;font-size:14px;color:#444;line-height:1.6'>";
+  const pied = "</td></tr><tr><td style='text-align:center;padding:14px;font-size:10px;color:#aaa'>Vous recevez ce message car votre adresse a été saisie sur notre site. Si ce n'est pas vous, ignorez-le simplement.</td></tr></table></div>";
+  let html, sujet;
+  if(cf) {
+    if(!cf.webToken) { cf.webToken = jetonAleatoire(); cf.majLe = new Date().toISOString(); lsSet("bj_clients", STATE.clients); }
+    delete _sigCpt[cf.webToken]; await publierCompteWeb(cf);
+    const lien = URL_SITE + "#/compte/" + cf.webToken;
+    sujet = "Vos avantages Belle&Jolie";
+    html = entete + "<p style='margin:0 0 14px;color:#222;font-size:15px'>Bonjour "+echapResa(cf.prenom||"")+",</p><p>Voici votre accès personnel pour découvrir vos avantages fidélité et nos offres du moment :</p>"
+      + "<p style='text-align:center;margin:24px 0'><a href='"+lien+"' style='background:#141414;color:#fff;text-decoration:none;padding:14px 28px;font-size:12px;letter-spacing:3px'>VOIR MES AVANTAGES</a></p>"
+      + "<p style='font-size:12px;color:#888'>Ce lien est personnel : ne le transférez pas.</p>" + pied;
+  } else {
+    sujet = "Votre compte fidélité Belle&Jolie";
+    html = entete + "<p style='margin:0 0 14px;color:#222;font-size:15px'>Bonjour,</p><p>Nous n'avons pas trouvé de compte fidélité avec cette adresse e-mail.</p><p>Créez-le gratuitement lors de votre prochain passage en boutique (Chartres — Galerie Monoprix, ou Dreux) : <b>5 € offerts</b> en bienvenue, puis des remises à chaque palier.</p>"
+      + "<p style='text-align:center;margin:24px 0'><a href='"+URL_SITE+"' style='background:#141414;color:#fff;text-decoration:none;padding:14px 28px;font-size:12px;letter-spacing:3px'>DÉCOUVRIR LA COLLECTION</a></p>" + pied;
+  }
+  try { await emailjs.send(STATE.emailjsServiceId, STATE.emailjsTemplateId, {to_email: email, to_name: (cf&&cf.prenom)||"", subject: sujet, message: html}); }
+  catch(e) { console.error("Mail compte web", e); }
+}
+function ecouterDemandesCompte() {
+  if(!_fbDb) return;
+  const FP = firebase.firestore.FieldPath.documentId(), pre = "web_cpt_req__";
+  _fbDb.collection("bellejolie").where(FP, ">=", pre).where(FP, "<", pre+"").onSnapshot(snap => {
+    snap.docChanges().forEach(ch => { if(ch.type!=="added") return; const x = ch.doc.data(); if(x && x.value && !x.value.traite) setTimeout(() => traiterDemandeCompte(ch.doc.id, x.value).catch(e=>console.warn(e)), 1000 + Math.random()*4000); });
+  }, err => console.error("Écoute comptes web:", err));
 }
 function majBoutonResasWeb() {
   let bt = document.getElementById("bt-resa-web");
@@ -23551,6 +23651,7 @@ setTimeout(() => {
 }, 8000);
 if(!_repereSync) ecouterJournalVentes();
 setTimeout(()=>{try{ecouterResasWeb();}catch(e){console.warn("resas web",e);}},4000);
+setTimeout(()=>{try{ecouterDemandesCompte();}catch(e){console.warn("comptes web",e);}},5000);
 setInterval(()=>{try{majBoutonResasWeb();}catch{}},20000);
 setTimeout(()=>{try{synchroniserVentesAutres();}catch(e){console.warn("sync autre boutique",e);}},5000);
 // Relevés du terminal de septembre 2026 transmis par la gérante (une seule fois, sans écraser une saisie)
