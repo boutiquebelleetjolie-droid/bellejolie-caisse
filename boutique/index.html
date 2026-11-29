@@ -27,7 +27,8 @@
   .hd-g,.hd-d{display:flex;gap:26px;align-items:center;font-size:12px}
   .hd-d{justify-content:flex-end}
   .marque{font-family:'Great Vibes',cursive;font-weight:400;font-size:52px;letter-spacing:0;white-space:nowrap;line-height:.9;text-align:center;color:#141414}
-  .marque .et{color:var(--rose-l);font-size:1.08em;margin:0 .02em}
+  .marque .et{color:var(--rose-l);font-size:1.08em;margin:0}
+  .jo{margin-left:-.2em}
   .script{font-family:'Great Vibes',cursive;font-weight:400;letter-spacing:0;text-transform:none}
   .marque small{display:block;font-family:'Jost',sans-serif;font-size:9px;letter-spacing:.42em;color:var(--or);text-align:center;margin-top:22px;line-height:1}
   .ico{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;position:relative;color:var(--noir)}
@@ -127,7 +128,7 @@
   /* Boutiques */
   .bqs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   .bq{border:1px solid var(--ligne);padding:34px}
-  .bq h4{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:24px;letter-spacing:.04em;margin-bottom:12px}.bq h4:after{content:"";display:block;width:32px;height:1px;background:var(--or);margin-top:10px}
+  .bq h4{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:24px;letter-spacing:.04em;margin-bottom:12px}
   .bq p{color:#444;font-size:13px}
   /* Catalogue */
   .filtres{display:flex;gap:10px 22px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--ligne);border-bottom:1px solid var(--ligne);padding:12px 0;margin-bottom:28px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase}
@@ -233,7 +234,7 @@
 <header id="hd">
   <div class="hd">
     <div class="hd-g"><button class="burger" onclick="menuMob(true)" aria-label="Menu"><i></i><i></i><i></i></button><a class="ico" href="#/recherche" aria-label="Rechercher"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></a><a class="lien" href="#/c/tout">Collection</a><a class="lien" href="#/boutiques">Boutiques</a></div>
-    <a href="#/" class="marque">Belle<span class="et">&amp;</span>Jolie<small>Du 36 au 50</small></a>
+    <a href="#/" class="marque">Belle<span class="et">&amp;</span><span class="jo">Jolie</span><small>Du 36 au 50</small></a>
     <div class="hd-d"><a class="ico" href="#/compte" aria-label="Mon compte fidélité" title="Mon compte fidélité"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></a><button class="lien" onclick="ouvrirSel(true)">Ma sélection</button><button class="ico" onclick="ouvrirSel(true)" aria-label="Ma sélection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span class="pastille zero" id="nbSel">0</span></button></div>
   </div>
   <nav class="nav" id="nav"></nav>
@@ -243,7 +244,7 @@
 <main id="app"><div class="chargement">Chargement de la collection…</div></main>
 <footer>
   <div class="ft">
-    <div><h5 class="script" style="font-size:34px;margin-bottom:8px;text-transform:none;letter-spacing:0">Belle<span style="color:var(--rose-l)">&amp;</span>Jolie</h5><p>Prêt-à-porter féminin du 36 au 50, chaussures, accessoires, bijoux et maroquinerie.</p></div>
+    <div><h5 class="script" style="font-size:34px;margin-bottom:8px;text-transform:none;letter-spacing:0">Belle<span style="color:var(--rose-l)">&amp;</span><span class="jo">Jolie</span></h5><p>Prêt-à-porter féminin du 36 au 50, chaussures, accessoires, bijoux et maroquinerie.</p></div>
     <div id="ftBq"><h5>Nos boutiques</h5></div>
     <div><h5>Informations</h5><a href="#/reservation">Comment réserver</a><a href="#/mentions">Mentions légales</a><a href="#/confidentialite">Confidentialité</a></div>
     <div id="ftRs"><h5>Suivez-nous</h5></div>
