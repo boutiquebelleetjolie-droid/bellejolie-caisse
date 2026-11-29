@@ -496,12 +496,19 @@ window.demanderCompte = async () => {
     $("app").querySelector(".cpt").innerHTML = `<h1>Merci !</h1><div class="st">Vérifiez votre boîte mail</div><p style="color:#555">Si un compte fidélité existe avec <b>${esc(e)}</b>, vous allez recevoir un lien personnel dans quelques instants (pensez à regarder dans les indésirables).</p><p style="margin-top:24px"><a class="btn btn-n" href="#/">Retour à l'accueil</a></p>`;
   } catch(x) { b.disabled = false; b.textContent = "Recevoir mon lien"; toast("Envoi impossible, réessayez plus tard"); }
 };
+let QR = "";
 function pageRecherche() {
-  $("app").innerHTML = `<section class="sect"><div class="rech-l"><input id="q" type="search" placeholder="Rechercher un article, une couleur, une catégorie…" autocomplete="off"></div><div class="grille" id="resR"></div></section>`;
+  // Si la page est reconstruite (fin du chargement des photos…), on garde ce qui a été tapé
+  const deja = $("q"), focus = deja && document.activeElement===deja;
+  if(deja) QR = deja.value;
+  $("app").innerHTML = `<section class="sect"><div class="rech-l"><input id="q" type="search" placeholder="Rechercher un article, une couleur, une catégorie…" autocomplete="off" value="${esc(QR)}"></div><div class="grille" id="resR"></div></section>`;
   const norm = t => String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  const maj = () => { const q = norm($("q").value).trim(); const l = q ? ARTICLES.filter(a => norm([a.nom,a.cat,a.marque,(a.couleurs||[]).join(" ")].join(" ")).includes(q)) : [];
+  const mots = t => norm(t).replace(/[’'`\-]/g," ").split(/[^a-z0-9]+/).filter(Boolean).map(m => m.length>3 ? m.replace(/(s|x)$/,"") : m);
+  const maj = () => { const q = mots($("q").value).filter(m => !["de","d","la","le","les","l","un","une","en"].includes(m));
+    const l = q.length ? ARTICLES.filter(a => { const t = mots([a.nom,a.cat,a.marque,a.cat==="Bijoux"?sousBijou(a):"",couleursDe(a).join(" ")].join(" ")); return q.every(m => t.some(x => x.startsWith(m))); }) : [];
     $("resR").innerHTML = q ? (l.length ? l.map(carte).join("") : '<p style="grid-column:1/-1;text-align:center;color:var(--gris)">Aucun article trouvé.</p>') : ""; };
-  $("q").addEventListener("input", maj); setTimeout(()=>$("q").focus(), 50);
+  $("q").addEventListener("input", () => { QR = $("q").value; maj(); }); maj();
+  if(!deja || focus) setTimeout(()=>{ const i = $("q"); if(i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 50);
 }
 function pageBoutiques() { $("app").innerHTML = `<section class="sect">${boutiquesHTML()}</section>`; }
 
