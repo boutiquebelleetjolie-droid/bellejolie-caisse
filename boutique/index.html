@@ -60,6 +60,9 @@
   .carteF i{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--or2);display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;color:var(--or)}
   .carteF i.ok{background:var(--or);border-color:var(--or);color:#fff}
   .cpt input{width:100%;border:0;border-bottom:1px solid var(--noir);font:inherit;font-size:17px;padding:12px 4px;outline:0;background:none;text-align:center;margin-bottom:18px}
+  .sous-cats{display:flex;gap:8px;flex-wrap:wrap;margin:-8px 0 22px}
+  .sous-cats a{border:1px solid var(--poudre2);border-radius:20px;padding:7px 14px;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#6e5537}
+  .sous-cats a.on,.sous-cats a:hover{background:var(--rose-l);border-color:var(--rose-l);color:#fff}
   .filet{width:40px;height:1px;background:var(--or);margin:14px auto 0}
   .lien{position:relative;padding:2px 0;text-transform:uppercase;letter-spacing:.16em}
   .lien:after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s}
@@ -363,7 +366,7 @@ function navs() {
   $("nav").innerHTML = liens.map(([u,t]) => `<a class="lien${h===u?' actif':''}${/vide-dressing|bons-plans/.test(u)?' special':''}" href="${u}">${esc(t)}</a>`).join("");
   const lk = ([u,t]) => `<a href="${u}" onclick="menuMob(false)">${esc(t)}</a>`;
   $("navMob").innerHTML = liens.slice(0,2).map(lk).join("")
-    + `<details class="mm-cat" open><summary>Catégories</summary>${liens.slice(2).map(lk).join("")}</details>`
+    + `<details class="mm-cat" open><summary>Catégories</summary>${liens.slice(2).map(x => lk(x) + (x[1]==="Bijoux" ? SOUS_BIJOUX.map(y=>y[0]).filter(n => !ARTICLES.length || ARTICLES.some(a => a.cat==="Bijoux" && sousBijou(a)===n)).map(n => `<a href="#/c/Bijoux/${enc(n)}" onclick="menuMob(false)" style="padding-left:32px;font-size:11px">${esc(n)}</a>`).join("") : "")).join("")}</details>`
     + [['#/boutiques','Nos boutiques'],['#/reservation','Comment réserver']].map(lk).join("")
     + `<div class="mm-bq">${bqs().map(b=>`<a class="mm-adr" href="${mapsUrl(b)}" target="_blank" rel="noopener">${ICO.pin}<span><b style="font-weight:500">${esc(b.ville)}</b>${cplt(b)?" — "+esc(cplt(b)):""}<br>${esc(b.adresse)}</span></a>`).join("")}</div>`
     + icoReseaux();
@@ -497,19 +500,35 @@ function pageRecherche() {
 function pageBoutiques() { $("app").innerHTML = `<section class="sect">${boutiquesHTML()}</section>`; }
 
 // ── Catalogue ──
-let F = {taille:"", boutique:"", tri:"nouv"};
-function pageCatalogue(c) {
+let F = {taille:"", boutique:"", tri:"nouv", couleur:"", prix:"", cat:""};
+// Sous-catégories des bijoux, déduites du nom de l'article
+const SOUS_BIJOUX = [["Colliers",/collier|sautoir|chaine|chaîne|pendentif|ras.du.cou/i],["Boucles d'oreilles",/boucle|oreille|cr[ée]ole|puce|pampille/i],["Bracelets",/bracelet|jonc|manchette/i],["Bagues",/bague|anneau/i],["Montres",/montre/i],["Broches & bijoux de sac",/broche|bijou de sac|porte.cl/i],["Parures",/parure|coffret|ensemble/i]];
+const sousBijou = a => { for(const [n, re] of SOUS_BIJOUX) if(re.test(a.nom||"")) return n; return "Autres bijoux"; };
+const TRANCHES = [["m20","Moins de 20 €",0,20],["20-40","20 à 40 €",20,40],["40-60","40 à 60 €",40,60],["p60","Plus de 60 €",60,1e9]];
+const couleursDe = a => [...new Set([...(a.couleurs||[]), ...variantesDe(a).map(v=>v.c)].filter(Boolean).map(x => x.charAt(0).toUpperCase()+x.slice(1).toLowerCase()))];
+function pageCatalogue(cc) {
+  const [c, sc] = [cc.split("/")[0], cc.split("/").slice(1).join("/")];
+  if(F.cat !== c) { F = {...F, taille:"", couleur:"", prix:"", cat:c}; }
   const titre = c==="tout" ? "Toute la collection" : c==="nouveautes" ? "Nouveautés" : c==="vide-dressing" ? "Vide dressing" : c==="bons-plans" ? "Bons plans" : c;
   let l = ARTICLES.filter(a => c==="tout" || (c==="nouveautes" ? estNouveau(a) || ARTICLES.indexOf(a) < 24 : c==="vide-dressing" ? !!a.vd : c==="bons-plans" ? estBonPlan(a) : a.cat===c));
+  const sousCats = c==="Bijoux" ? SOUS_BIJOUX.map(x=>x[0]).concat(["Autres bijoux"]).filter(n => l.some(a => sousBijou(a)===n)) : [];
+  if(sc) l = l.filter(a => sousBijou(a)===sc);
   const tailles = [...new Set(l.flatMap(a => a.tailles))].sort((x,y)=>(parseInt(x)||999)-(parseInt(y)||999) || String(x).localeCompare(String(y)));
+  const couleurs = [...new Set(l.flatMap(couleursDe))].sort((x,y)=>x.localeCompare(y,"fr"));
   if(F.taille) l = l.filter(a => dispoTaille(a, F.taille, F.boutique));
   if(F.boutique) l = l.filter(a => a.dispo && a.dispo[F.boutique]);
+  if(F.couleur) l = l.filter(a => couleursDe(a).includes(F.couleur));
+  if(F.prix) { const tr = TRANCHES.find(x=>x[0]===F.prix); if(tr) l = l.filter(a => a.prix >= tr[2] && a.prix < tr[3]); }
   if(F.tri==="pa") l = l.slice().sort((a,b)=>a.prix-b.prix); else if(F.tri==="pd") l = l.slice().sort((a,b)=>b.prix-a.prix);
-  $("app").innerHTML = `<section class="sect"><div class="titre"><h2>${esc(titre)}</h2></div>
+  $("app").innerHTML = `<section class="sect"><div class="titre"><h2>${esc(sc||titre)}</h2>${sc?`<a href="#/c/${enc(c)}">← Tous les bijoux</a>`:""}</div>
+    ${sousCats.length ? `<div class="sous-cats"><a class="${sc?"":"on"}" href="#/c/${enc(c)}">Tout</a>${sousCats.map(n=>`<a class="${sc===n?"on":""}" href="#/c/${enc(c)}/${enc(n)}">${esc(n)}</a>`).join("")}</div>` : ""}
     <div class="filtres">
-      <select onchange="F.taille=this.value;route()"><option value="">Taille</option>${tailles.map(t=>`<option ${F.taille===t?"selected":""} value="${esc(t)}">${esc(t)}</option>`).join("")}</select>
+      ${tailles.length && c!=="Bijoux" ? `<select onchange="F.taille=this.value;route()"><option value="">Taille</option>${tailles.map(t=>`<option ${F.taille===t?"selected":""} value="${esc(t)}">${esc(t)}</option>`).join("")}</select>` : ""}
+      ${couleurs.length ? `<select onchange="F.couleur=this.value;route()"><option value="">Couleur</option>${couleurs.map(t=>`<option ${F.couleur===t?"selected":""} value="${esc(t)}">${esc(t)}</option>`).join("")}</select>` : ""}
+      <select onchange="F.prix=this.value;route()"><option value="">Prix</option>${TRANCHES.map(([k,t])=>`<option ${F.prix===k?"selected":""} value="${k}">${t}</option>`).join("")}</select>
       <select onchange="F.boutique=this.value;route()"><option value="">Boutique</option>${Object.entries(VILLES).map(([k,v])=>`<option ${F.boutique===k?"selected":""} value="${k}">${v}</option>`).join("")}</select>
       <select onchange="F.tri=this.value;route()"><option value="nouv" ${F.tri==="nouv"?"selected":""}>Nouveautés</option><option value="pa" ${F.tri==="pa"?"selected":""}>Prix croissant</option><option value="pd" ${F.tri==="pd"?"selected":""}>Prix décroissant</option></select>
+      ${F.taille||F.couleur||F.prix||F.boutique ? `<button class="lien" style="font-size:11px;color:var(--rose-l)" onclick="F={...F,taille:'',couleur:'',prix:'',boutique:''};route()">Effacer les filtres</button>` : ""}
       <span class="nb">${l.length} article${l.length>1?"s":""}</span></div>
     ${l.length ? `<div class="grille">${l.map(carte).join("")}</div>` : `<div class="vide">Aucun article ne correspond à votre recherche.</div>`}</section>`;
 }
