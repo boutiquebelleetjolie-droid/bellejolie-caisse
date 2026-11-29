@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v310";
+const APP_VERSION = "v311";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -4333,6 +4333,7 @@ window.publierCatalogueSite = async () => {
       const k = cle(p); const e = fusion.get(k) || {p, boutiques:{}, photoDe:null, coche:false};
       if(p.surSite) e.coche = true;
       if(p.bonPlanSite) e.bonPlan = true;
+      if(p.descSite && !e.descSite) e.descSite = p.descSite;
       e.boutiques[b.id] = {stock, variantes: dispoVariantes(p)};
       if(!e.photoDe && (p.photo || p.aPhoto)) e.photoDe = {b:b.id, p};
       fusion.set(k, e);
@@ -4350,7 +4351,7 @@ window.publierCatalogueSite = async () => {
       const p = e.p;
       articles.push({ id: k, pk: cleSite(p), nom: p.name||"", marque: p.marque||"", cat: p.category||"", prix: parseFloat(p.price)||0,
         prixAvant: p.videDressing && p.prixAvantVD ? p.prixAvantVD : null, gt: !!p.grandeTaille, vd: !!p.videDressing, bonPlan: !!e.bonPlan,
-        tailles: (p.tailles||[]).filter(Boolean), couleurs: (p.couleurs||[]).filter(Boolean), desc: p.description||p.descriptif||"",
+        tailles: (p.tailles||[]).filter(Boolean), couleurs: (p.couleurs||[]).filter(Boolean), desc: String(p.descSite||e.descSite||"").slice(0,1200),
         ajout: p.dateAjout||p.createdAt||"", dispo: e.boutiques, photo: mini });
     }
     articles.sort((a,b) => String(b.ajout).localeCompare(String(a.ajout)));
@@ -4433,8 +4434,19 @@ function phsRender() {
         + (i?"<button onclick='phsPrincipale("+i+")' style='position:absolute;bottom:4px;left:4px;right:4px;background:rgba(255,255,255,.92);border:0;border-radius:6px;font-size:11px;padding:4px;cursor:pointer'>★ Photo principale</button>":"<div style='position:absolute;bottom:4px;left:4px;background:#a8865a;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px'>Principale</div>")+"</div>").join("")
     + (ph.length<PHS_MAX ? "<label style='display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:3/4;border:2px dashed #c9ad7f;border-radius:6px;cursor:pointer;color:#7a5f36;font-size:13px;text-align:center'>＋<br>Ajouter<input type='file' accept='image/*' multiple style='display:none' onchange='phsAjouter(this.files)'></label>" : "")
     + "</div>" + (PHS.occupe ? "<p style='text-align:center;color:#7a5f36'>⏳ Envoi en cours…</p>" : "")
-    + "<p style='font-size:12px;color:#888;margin-top:10px'>Conseil : fond clair, lumière du jour, article porté ou sur cintre, format portrait.</p>");
+    + "<p style='font-size:12px;color:#888;margin-top:10px'>Conseil : fond clair, lumière du jour, article porté ou sur cintre, format portrait.</p>"
+    + "<label style='display:block;font-weight:600;font-size:13px;margin-top:14px'>Description pour le site <span style='font-weight:400;color:#888'>(matière, coupe, conseil de taille…)</span></label>"
+    + "<textarea id='phs-desc' maxlength='1200' rows='4' placeholder='Ex : Robe fluide en viscose, coupe ample, taille grand. Se porte ceinturée.' style='width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:8px;font:inherit;font-size:14px'>"+echapResa(p.descSite||"")+"</textarea>"
+    + "<button onclick='phsSauverDesc()' style='margin-top:6px;padding:9px 14px;background:#111;color:#fff;border:0;border-radius:8px'>💾 Enregistrer la description</button>"
+    + "<p style='font-size:11px;color:#888;margin:6px 0 0'>Visible uniquement sur le site (pas sur les étiquettes ni en caisse), après « 🌐 Publier sur le site ».</p>");
 }
+window.phsSauverDesc = () => {
+  const el = document.getElementById("phs-desc"); if(!el || !PHS.cle) return;
+  const txt = el.value.trim(), maint = new Date().toISOString();
+  STATE.products = (STATE.products||[]).map(p => cleSite(p)===PHS.cle ? {...p, descSite: txt, majLe: maint} : p);
+  lsSet("bj_products", STATE.products);
+  if(typeof toast==="function") toast("✅ Description enregistrée — pensez à publier"); else alert("Description enregistrée — pensez à publier sur le site.");
+};
 window.phsOuvrirArticle = async k => {
   PHS.cle = k; PHS.photos = []; PHS.occupe = true; phsRender();
   try { const d = await _fbDb.collection("bellejolie").doc("site_ph__"+k).get(); PHS.photos = d.exists ? (d.data().value||[]) : []; } catch(e) { alert("Lecture impossible : "+e.message); }

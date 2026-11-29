@@ -63,6 +63,7 @@
   .sous-cats{display:flex;gap:8px;flex-wrap:wrap;margin:-8px 0 22px}
   .sous-cats a{border:1px solid var(--poudre2);border-radius:20px;padding:7px 14px;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#6e5537}
   .sous-cats a.on,.sous-cats a:hover{background:var(--rose-l);border-color:var(--rose-l);color:#fff}
+  .desc-p{font-size:14px;line-height:1.75;color:#444;margin:18px 0 4px;white-space:normal}
   .filet{width:40px;height:1px;background:var(--or);margin:14px auto 0}
   .lien{position:relative;padding:2px 0;text-transform:uppercase;letter-spacing:.16em}
   .lien:after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s}
@@ -261,6 +262,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+if((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone) { location.replace("../"); }
+</script>
 <script>
 "use strict";
 firebase.initializeApp({apiKey:"AIzaSyCvVw95lpAgkt6Gj2yTlUxgNNJX-0uL4qo",authDomain:"bellejolie-caisse.firebaseapp.com",projectId:"bellejolie-caisse",storageBucket:"bellejolie-caisse.firebasestorage.app",messagingSenderId:"74749897291",appId:"1:74749897291:web:aad914030301e15d56fbce"});
@@ -565,6 +569,7 @@ function renderProduit(a) {
     <div class="info"><a class="retour" href="#/c/${enc(a.cat||"tout")}">← ${esc(a.cat||"Collection")}</a>
       <h1>${esc(a.nom)}</h1>${a.marque?`<div class="marq" style="color:var(--gris);margin-top:4px">${esc(a.marque)}</div>`:""}
       ${prixHTML(a)}
+      ${a.desc?`<p class="desc-p">${esc(a.desc).replace(/\n/g,"<br>")}</p>`:""}
       ${besoinC||couleurs.length===1?`<div class="lbl">Couleur${couleurs.length===1?" : "+esc(couleurs[0]):""}</div>${besoinC?`<div class="opts">${btns(couleurs,"c")}</div>`:""}`:""}
       ${besoinT?`<div class="lbl">Taille</div><div class="opts">${btns(tailles,"t")}</div>`:""}
       ${a.gt?`<div class="note" style="margin-top:12px">Coupe grande taille</div>`:""}
