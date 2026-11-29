@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v312";
+const APP_VERSION = "v313";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -12331,6 +12331,49 @@ function restaurerBonsBienvenue() {
   } catch(e) { console.error("Restauration bons bienvenue :", e); return 0; }
 }
 setTimeout(restaurerBonsBienvenue, 20000);
+// v313 : relier après coup un ticket « sans compte » à une fiche cliente oubliée en caisse
+let _lierVenteId = null, _lierQ = "";
+window.ouvrirLierClient = id => { _lierVenteId = id; _lierQ = ""; renderLierClient(); };
+function renderLierClient() {
+  const v = (STATE.ventes||[]).find(x => x.id===_lierVenteId);
+  let m = document.getElementById("modal-lier-client");
+  if(!v) { if(m) m.remove(); return; }
+  if(!m) { m = document.createElement("div"); m.id = "modal-lier-client";
+    m.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:10px";
+    m.onclick = e => { if(e.target===m) m.remove(); }; document.body.appendChild(m); }
+  const q = normStr(_lierQ).trim(), qt = _lierQ.replace(/\D/g,"");
+  const l = q.length < 2 ? [] : (STATE.clients||[]).filter(c => normStr((c.prenom||"")+" "+(c.nom||"")+" "+(c.nom||"")+" "+(c.prenom||"")+" "+(c.email||"")).includes(q) || (qt.length>=4 && String(c.tel||"").replace(/\D/g,"").includes(qt))).slice(0,25);
+  m.innerHTML = "<div style='background:#fff;border-radius:14px;max-width:480px;width:100%;max-height:88vh;overflow:auto;padding:16px'>"
+    + "<div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>👤 Relier le ticket à une cliente</h3><button onclick=\"document.getElementById('modal-lier-client').remove()\" style='border:0;background:none;font-size:22px;cursor:pointer'>✕</button></div>"
+    + "<p style='font-size:12px;color:#666;margin:6px 0 10px'>Ticket du "+new Date(v.date).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})+" · <b>"+eur(v.total)+"</b> · #"+v.id.slice(-8)+"</p>"
+    + "<input id='lier-q' value='"+echapResa(_lierQ)+"' oninput='_lierQ=this.value;renderLierClient();setTimeout(()=>{const i=document.getElementById(\"lier-q\");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},0)' placeholder='Nom, prénom, téléphone ou e-mail…' style='width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:8px;margin-bottom:8px'>"
+    + (q.length<2 ? "<p style='font-size:12px;color:#888'>Tapez au moins 2 lettres.</p>" : l.length ? l.map(c => "<div onclick=\"lierVenteClient('"+c.id+"')\" style='padding:10px;border:1px solid #eee;border-radius:8px;margin-bottom:6px;cursor:pointer'><b>"+echapResa((c.prenom||"")+" "+(c.nom||""))+"</b><div style='font-size:11px;color:#888'>"+echapResa(c.tel||"")+(c.email?" · "+echapResa(c.email):"")+"</div></div>").join("") : "<p style='font-size:12px;color:#888'>Aucune cliente trouvée. Créez d'abord sa fiche, puis revenez relier le ticket.</p>")
+    + "</div>";
+}
+window.lierVenteClient = clientId => {
+  const v = (STATE.ventes||[]).find(x => x.id===_lierVenteId), c = (STATE.clients||[]).find(x => x.id===clientId);
+  if(!v || !c) return;
+  if(v.client || v.clientId) { alert("Ce ticket est déjà relié à une cliente."); return; }
+  if(v.annulee) { alert("Ce ticket est annulé."); return; }
+  if(!confirm("Relier ce ticket de "+eur(v.total)+" à "+(c.prenom||"")+" "+(c.nom||"")+" ?\n\nLe passage comptera dans sa fidélité.")) return;
+  const maint = new Date().toISOString();
+  // Montant qui compte pour la fidélité : hors retours, vide dressing et dépôt-vente (comme en caisse)
+  const exclu = (v.panier||[]).filter(x => !x.retour && (estLigneDepot(x) || (typeof estVideDressingMagasin==="function" && estVideDressingMagasin(x)))).reduce((t,x) => t + (parseFloat(x.price)||0)*(x.qty||1), 0);
+  const net = Math.round(Math.max(0, (parseFloat(v.total)||0) - exclu)*100)/100;
+  const snap = {...c}; delete snap.webToken;
+  STATE.ventes = STATE.ventes.map(x => x.id===v.id ? {...x, client: snap, clientId: c.id, clientRelieLe: maint, clientReliePar: (STATE.vendeur&&STATE.vendeur.nom)||"", majLe: maint} : x);
+  STATE.clients = STATE.clients.map(x => {
+    if(x.id!==c.id) return x;
+    if(net >= 40) return {...x, totalAchats: (x.totalAchats||0)+1, montantCumule: (x.montantCumule||0)+Math.max(0,parseFloat(v.total)||0), majLe: maint};
+    if(net > 0) return {...x, montantCumule: (x.montantCumule||0)+Math.max(0,parseFloat(v.total)||0), passagesSous40: [...(x.passagesSous40||[]), {date: v.date, montant: Math.max(0,parseFloat(v.total)||0)}].sort((a,b)=>new Date(a.date)-new Date(b.date)).slice(-5), majLe: maint};
+    return x;
+  });
+  lsSet("bj_ventes", STATE.ventes); lsSet("bj_clients", STATE.clients);
+  try { journaliserVentes([STATE.ventes.find(x => x.id===v.id)]); } catch(e) {}
+  const m = document.getElementById("modal-lier-client"); if(m) m.remove();
+  render();
+  alert("✅ Ticket relié à "+(c.prenom||"")+" "+(c.nom||"")+"."+(net>=40 ? "\nPassage fidélité compté (achat de 40 € ou plus)." : net>0 ? "\nAchat de moins de 40 € : le montant est ajouté à son cumul." : ""));
+};
 // v312 : la fiche cliente en cours ne se ferme plus par un appui à côté (on perdait la saisie)
 window.fermerModalClient = () => {
   const f = STATE.clientForm||{}, rempli = ["nom","prenom","tel","email","cp","anniversaire"].some(k => String(f[k]||"").trim());
@@ -12744,7 +12787,7 @@ function renderHistorique() {
       html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">';
       html += '<div style="flex:1;">';
       html += '<div style="font-size:12px;color:#888;">'+new Date(v.date).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})+'</div>';
-      html += '<div style="font-size:13px;font-weight:500;margin-top:1px;">'+(v.client?v.client.prenom+" "+v.client.nom:'<span style="color:#aaa;">Sans compte</span>')+'</div>';
+      html += '<div style="font-size:13px;font-weight:500;margin-top:1px;">'+(v.client?v.client.prenom+" "+v.client.nom:'<span style="color:#aaa;">Sans compte</span>'+(!v.annulee && (histoV1 || dateLocaleStr(new Date(v.date))===dateLocaleStr()) ? ' <button onclick="event.stopPropagation();ouvrirLierClient(\''+v.id+'\')" style="margin-left:6px;font-size:11px;padding:2px 8px;border:1px solid #993556;color:#993556;background:#fff;border-radius:10px;cursor:pointer;">👤 Relier à une cliente</button>' : ''))+'</div>';
       if(v.panier?.length) html += '<div style="font-size:11px;color:#666;margin-top:2px;">'+v.panier.filter(x=>!x.retour&&!x.avoirId).slice(0,3).map(i=>(i.qty>1?i.qty+"× ":"")+i.name.slice(0,20)).join(", ")+(v.panier.filter(x=>!x.retour).length>3?"…":"")+'</div>';
       html += '</div>';
       html += '<div style="text-align:right;flex-shrink:0;">';
