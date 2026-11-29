@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v303";
+const APP_VERSION = "v304";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -4182,7 +4182,7 @@ function dispoVariantes(p) {
 }
 window.publierCatalogueSite = async () => {
   if(STATE.vendeur?.id!=="V1" || !_fbDb) { alert("Connexion au cloud nécessaire."); return; }
-  if(!confirm("🌐 Publier le catalogue sur le site ?\n\nLes articles EN STOCK (Chartres + Dreux) sont publiés. Ceux sans photo restent invisibles sur le site tant que vous n'avez pas ajouté de photo (bouton 📷 Photos du site).\nExclus : dépôt-vente, créateurs, sacs de caisse, chèques cadeaux, coffrets.\n\nÇa prend 1 à 2 minutes.")) return;
+  if(!confirm("🌐 Publier le catalogue sur le site ?\n\nSeuls les articles COCHÉS « Sur le site » et EN STOCK (Chartres + Dreux) sont publiés. Ceux sans photo restent invisibles sur le site tant que vous n'avez pas ajouté de photo (bouton 📷 Site : articles & photos).\nExclus : dépôt-vente, créateurs, sacs de caisse, chèques cadeaux, coffrets.\n\nÇa prend 1 à 2 minutes.")) return;
   try {
     if(typeof toast==="function") toast("Publication en cours…");
     const col = _fbDb.collection("bellejolie");
@@ -4197,7 +4197,8 @@ window.publierCatalogueSite = async () => {
     for(const b of BOUTIQUES) for(const p of listes[b.id]) {
       if(estExcluDuSite(p)) continue;
       const stock = parseFloat(p.stock)||0; if(stock <= 0) continue;
-      const k = cle(p); const e = fusion.get(k) || {p, boutiques:{}, photoDe:null};
+      const k = cle(p); const e = fusion.get(k) || {p, boutiques:{}, photoDe:null, coche:false};
+      if(p.surSite) e.coche = true;
       e.boutiques[b.id] = {stock, variantes: dispoVariantes(p)};
       if(!e.photoDe && (p.photo || p.aPhoto)) e.photoDe = {b:b.id, p};
       fusion.set(k, e);
@@ -4205,6 +4206,7 @@ window.publierCatalogueSite = async () => {
     const articles = [];
     let idxPh = {}; try { const d = await col.doc("site_ph_index").get(); idxPh = d.exists ? ((d.data().value||{}).e||{}) : {}; } catch(err) {}
     for(const [k, e] of fusion) {
+      if(!e.coche) continue;
       let mini = "";
       if(e.photoDe && !idxPh[cleSite(e.p)]) {
         let photo = e.photoDe.p.photo || "";
@@ -4228,14 +4230,21 @@ window.publierCatalogueSite = async () => {
     await col.doc("site_meta").set({value: {version, maj: maint, nbMorceaux: morceaux.length, nbArticles: articles.length,
       boutiques: ADRESSES_BOUTIQUES.map(b => ({ville:b.ville, adresse:b.adresse, horaires:b.horaires})),
       reseaux: {facebook: BOUTIQUE_FB, instagram: BOUTIQUE_IG, tiktok: BOUTIQUE_TT}, siret: legal.siret||"", siege: legal.siege||"" }, maj: maint}, {merge: true});
+    if(!articles.length) { alert("Aucun article coché. Ouvrez « 📷 Site : articles & photos » et cochez les articles à publier."); }
     const sansPh = articles.filter(a => !a.photo && !idxPh[a.pk]).length;
-    alert("✅ Site mis à jour : "+(articles.length-sansPh)+" article(s) visibles en ligne."+(sansPh ? "\n\n📷 "+sansPh+" article(s) en stock sans photo : ajoutez leurs photos avec le bouton « 📷 Photos du site » pour qu'ils apparaissent." : ""));
+    if(articles.length) alert("✅ Site mis à jour : "+(articles.length-sansPh)+" article(s) visibles en ligne."+(sansPh ? "\n\n📷 "+sansPh+" article(s) en stock sans photo : ajoutez leurs photos avec le bouton « 📷 Site : articles & photos » pour qu'ils apparaissent." : ""));
   } catch(err) { console.error(err); alert("❌ Publication impossible : "+(err.message||err)); }
 };
 
 // ─── Photos du site : envoyées directement dans le cloud, rien n'est gardé sur l'appareil ───
 // site_ph__<clé> = toutes les photos (6 max) · site_vign_<n> = vignettes groupées · site_ph_index = qui a combien de photos
-const PHS = {idx: null, sz: [], q: "", sansSeul: true, cle: null, photos: [], occupe: false};
+const PHS = {idx: null, sz: [], q: "", filtre: "tous", cle: null, photos: [], occupe: false};
+window.phsCocher = (k, on) => {
+  const maint = new Date().toISOString();
+  STATE.products = (STATE.products||[]).map(p => cleSite(p)===k ? {...p, surSite: !!on, majLe: maint} : p);
+  lsSet("bj_products", STATE.products);
+};
+window.phsCocherListe = on => { (PHS._liste||[]).forEach(k => phsCocher(k, on)); phsRender(); };
 const PHS_MAX = 6;
 async function phsChargerIndex() {
   const d = await _fbDb.collection("bellejolie").doc("site_ph_index").get();
@@ -4261,14 +4270,17 @@ function phsRender() {
   if(!PHS.cle) {
     const q = PHS.q.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
     const tous = phsArticles();
-    const l = tous.filter(p => (!PHS.sansSeul || !PHS.idx[cleSite(p)]) && (!q || (String(p.name||"")+" "+(p.ref||"")+" "+(p.category||"")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").includes(q)));
-    const nbSans = tous.filter(p => !PHS.idx[cleSite(p)]).length;
-    m.innerHTML = boite("<div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>📷 Photos du site</h3>"+croix+"</div>"
-      + "<p style='font-size:12px;color:#666;margin:6px 0 10px'>Les photos partent directement sur le site (jusqu'à "+PHS_MAX+" par article), elles ne prennent pas de place sur la caisse. "+nbSans+" article(s) en stock sans photo.</p>"
+    const F = PHS.filtre, l = tous.filter(p => (F==="tous" || (F==="sans" && !PHS.idx[cleSite(p)]) || (F==="coches" && p.surSite) || (F==="noncoches" && !p.surSite)) && (!q || (String(p.name||"")+" "+(p.ref||"")+" "+(p.category||"")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").includes(q)));
+    const nbSans = tous.filter(p => !PHS.idx[cleSite(p)]).length, nbCoches = tous.filter(p => p.surSite).length;
+    PHS._liste = l.slice(0,150).map(cleSite);
+    m.innerHTML = boite("<div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>🌐 Site : articles & photos</h3>"+croix+"</div>"
+      + "<p style='font-size:12px;color:#666;margin:6px 0 10px'>Les photos partent directement sur le site (jusqu'à "+PHS_MAX+" par article), elles ne prennent pas de place sur la caisse. <b>"+nbCoches+" coché(s)</b> pour le site · "+nbSans+" sans photo. Après vos changements, cliquez sur « 🌐 Publier sur le site ».</p>"
       + "<input id='phs-q' placeholder='Rechercher (nom, réf, catégorie)…' value='"+echapResa(PHS.q)+"' oninput='PHS.q=this.value;phsRender();setTimeout(()=>{const i=document.getElementById(\"phs-q\");i.focus();i.setSelectionRange(i.value.length,i.value.length)},0)' style='width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box'>"
-      + "<label style='display:flex;gap:6px;align-items:center;font-size:13px;margin:8px 0'><input type='checkbox' "+(PHS.sansSeul?"checked":"")+" onchange='PHS.sansSeul=this.checked;phsRender()'> Seulement les articles sans photo</label>"
+      + "<div style='display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0'><select onchange='PHS.filtre=this.value;phsRender()' style='padding:7px;border-radius:8px;border:1px solid #ccc'>"
+      + [["tous","Tous les articles"],["coches","Cochés pour le site"],["noncoches","Non cochés"],["sans","Sans photo"]].map(([v,t])=>"<option value='"+v+"'"+(PHS.filtre===v?" selected":"")+">"+t+"</option>").join("")
+      + "</select><button onclick='phsCocherListe(true)' style='padding:7px 10px'>☑ Tout cocher</button><button onclick='phsCocherListe(false)' style='padding:7px 10px'>☐ Tout décocher</button></div>"
       + (l.slice(0,150).map(p => { const k = cleSite(p), n = (PHS.idx[k]||{}).n||0;
-          return "<div onclick=\"phsOuvrirArticle('"+k+"')\" style='display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px;border:1px solid #eee;border-radius:8px;margin-bottom:6px;cursor:pointer'><div><b>"+echapResa(p.name)+"</b><div style='font-size:11px;color:#888'>"+echapResa(p.ref||"")+" · "+echapResa(p.category||"")+" · stock "+(parseFloat(p.stock)||0)+"</div></div><span style='white-space:nowrap;font-size:13px;color:"+(n?"#2e7d32":"#c2185b")+"'>"+(n?"📷 "+n:"＋ Ajouter")+"</span></div>"; }).join("")
+          return "<div onclick=\"phsOuvrirArticle('"+k+"')\" style='display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px;border:1px solid "+(p.surSite?"#c9ad7f":"#eee")+";background:"+(p.surSite?"#fbf6ee":"#fff")+";border-radius:8px;margin-bottom:6px;cursor:pointer'><input type='checkbox' title='Publier sur le site' "+(p.surSite?"checked":"")+" onclick='event.stopPropagation()' onchange=\"phsCocher('"+k+"',this.checked);phsRender()\" style='width:22px;height:22px;flex:none'><div style='flex:1'><b>"+echapResa(p.name)+"</b><div style='font-size:11px;color:#888'>"+echapResa(p.ref||"")+" · "+echapResa(p.category||"")+" · stock "+(parseFloat(p.stock)||0)+"</div></div><span style='white-space:nowrap;font-size:13px;color:"+(n?"#2e7d32":"#c2185b")+"'>"+(n?"📷 "+n:"＋ Ajouter")+"</span></div>"; }).join("")
         || "<p style='color:#888'>Aucun article.</p>") + (l.length>150?"<p style='font-size:12px;color:#888'>… affinez la recherche</p>":""));
     return;
   }
@@ -10027,7 +10039,7 @@ function renderStock() {
   if(STATE.vendeur.role!=="apprenti") html += '<button onclick="openProdModal(null)" class="btn-primary" style="width:auto;padding:8px 16px;">+ Nouvel article</button>';
   if(STATE.vendeur.id==="V1" || peutGererArtisans()) html += '<button onclick="creerCoffret()" class="btn-ghost" style="width:auto;padding:8px 14px;">🎁 Créer un coffret</button>';
   if(BOUTIQUES.length>1) html += '<button onclick="ouvrirStockAutreBoutique()" class="btn-ghost" style="white-space:nowrap;">🔍 Stock de l\'autre boutique</button>';
-  if(STATE.vendeur?.id==="V1") html += '<button onclick="publierCatalogueSite()" class="btn-ghost" style="white-space:nowrap;border-color:#111;color:#111;">🌐 Publier sur le site</button><button onclick="ouvrirPhotosSite()" class="btn-ghost" style="white-space:nowrap;border-color:#a8865a;color:#7a5f36;">📷 Photos du site</button>';
+  if(STATE.vendeur?.id==="V1") html += '<button onclick="publierCatalogueSite()" class="btn-ghost" style="white-space:nowrap;border-color:#111;color:#111;">🌐 Publier sur le site</button><button onclick="ouvrirPhotosSite()" class="btn-ghost" style="white-space:nowrap;border-color:#a8865a;color:#7a5f36;">📷 Site : articles & photos</button>';
   if(peutGererArtisans()) { const nSR = lignesSansRefALier().length; if(nSR) html += '<button onclick="setState({showLienSansRef:{q:\'\'}})" class="btn-ghost" style="white-space:nowrap;border-color:#ba7517;color:#854f0b;">🔗 Ventes sans réf. à relier ('+nSR+')</button>'; }
   if(BOUTIQUES.length>1) html += '<button onclick="setState({showHistoriqueTransferts:true})" class="btn-ghost" style="white-space:nowrap;">📦↔️ Transferts</button>';
   if(isV1) html += '<button onclick="STATE.stockTab=\'reception\';render()" class="btn-ghost" style="white-space:nowrap;">📦 Réception facture</button>';
