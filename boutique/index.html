@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Belle&amp;Jolie — Mode femme du 36 au 50 · Chartres &amp; Dreux</title>
+<meta name="description" content="Belle&Jolie, boutiques de prêt-à-porter féminin du 36 au 50 à Chartres et Dreux. Découvrez la collection, réservez en ligne et essayez en boutique.">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{--noir:#111;--gris:#6b6b6b;--gris2:#a8a8a8;--ligne:#e6e6e6;--fond:#fff;--rose:#b23a64;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{font-family:'Jost',Helvetica,Arial,sans-serif;font-weight:300;color:var(--noir);background:var(--fond);font-size:14px;letter-spacing:.02em;line-height:1.5}
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;letter-spacing:inherit}
+  img{display:block;max-width:100%}
+  .u{text-transform:uppercase;letter-spacing:.14em}
+  /* Bandeau */
+  .bandeau{background:var(--noir);color:#fff;text-align:center;font-size:11px;padding:8px 12px;letter-spacing:.16em;text-transform:uppercase}
+  /* En-tête */
+  header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid transparent;transition:border-color .2s}
+  header.ombre{border-color:var(--ligne)}
+  .hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:18px 28px;gap:16px}
+  .hd-g,.hd-d{display:flex;gap:26px;align-items:center;font-size:12px}
+  .hd-d{justify-content:flex-end}
+  .marque{font-weight:400;font-size:26px;letter-spacing:.42em;text-transform:uppercase;white-space:nowrap;padding-left:.42em}
+  .marque small{display:block;font-size:9.5px;letter-spacing:.34em;color:var(--gris);text-align:center;margin-top:2px}
+  .lien{position:relative;padding:2px 0;text-transform:uppercase;letter-spacing:.16em}
+  .lien:after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s}
+  .lien:hover:after,.lien.actif:after{transform:scaleX(1)}
+  .burger{display:none;width:22px;height:14px;position:relative}
+  .burger i{position:absolute;left:0;right:0;height:1px;background:var(--noir)}
+  .burger i:nth-child(1){top:0}.burger i:nth-child(2){top:6.5px}.burger i:nth-child(3){bottom:0}
+  .nav{display:flex;justify-content:center;gap:28px;padding:0 28px 14px;font-size:11.5px;flex-wrap:wrap}
+  .compteur{display:inline-block;min-width:16px;text-align:center}
+  /* Héros */
+  .heros{position:relative;height:min(82vh,820px);overflow:hidden;background:#f3f1ee}
+  .heros-img{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:2px}
+  .heros-img div{background-size:cover;background-position:center;transform:scale(1.03);animation:zoom 14s ease-out forwards}
+  @keyframes zoom{to{transform:scale(1)}}
+  .heros:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.42))}
+  .heros-txt{position:absolute;left:0;right:0;bottom:64px;text-align:center;color:#fff;z-index:2;padding:0 20px}
+  .heros-txt h1{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:clamp(42px,7vw,92px);line-height:1;letter-spacing:.01em}
+  .heros-txt p{font-size:12px;letter-spacing:.3em;text-transform:uppercase;margin:16px 0 26px}
+  .btn{display:inline-block;border:1px solid currentColor;padding:13px 34px;font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;transition:background .2s,color .2s}
+  .btn:hover{background:#fff;color:var(--noir)}
+  .btn-n{background:var(--noir);color:#fff;border-color:var(--noir)}
+  .btn-n:hover{background:#fff;color:var(--noir)}
+  .btn-n[disabled]{opacity:.35;cursor:default}
+  /* Sections */
+  .sect{padding:64px 28px}
+  .titre{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:26px;gap:16px}
+  .titre h2{font-weight:400;font-size:13px;letter-spacing:.3em;text-transform:uppercase}
+  .titre a{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gris)}
+  /* Grille produits */
+  .grille{display:grid;grid-template-columns:repeat(4,1fr);gap:28px 14px}
+  .carte{cursor:pointer}
+  .carte .img{position:relative;aspect-ratio:3/4;background:#f4f2ef;overflow:hidden}
+  .carte .img img{width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+  .carte:hover .img img{transform:scale(1.04)}
+  .tag{position:absolute;left:10px;top:10px;background:#fff;font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;padding:4px 8px}
+  .tag.r{background:var(--noir);color:#fff}
+  .carte .nom{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;margin-top:10px;line-height:1.35}
+  .carte .marq{font-size:11px;color:var(--gris);letter-spacing:.06em}
+  .prix{font-size:13px;margin-top:3px;font-weight:400}
+  .prix s{color:var(--gris2);font-weight:300;margin-right:8px}
+  .prix .vd{color:var(--rose)}
+  /* Catégories */
+  .cats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .cat{position:relative;aspect-ratio:4/5;overflow:hidden;background:#eee;cursor:pointer}
+  .cat div{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform .8s}
+  .cat:hover div{transform:scale(1.04)}
+  .cat span{position:absolute;left:0;right:0;bottom:22px;text-align:center;color:#fff;font-size:13px;letter-spacing:.3em;text-transform:uppercase;z-index:2;text-shadow:0 1px 12px rgba(0,0,0,.35)}
+  .cat:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.35))}
+  /* Bloc éditorial */
+  .edito{display:grid;grid-template-columns:1fr 1fr;min-height:460px;background:#f6f4f1}
+  .edito .ph{background-size:cover;background-position:center}
+  .edito .tx{display:flex;flex-direction:column;justify-content:center;padding:60px 9%}
+  .edito h3{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:clamp(30px,3.6vw,50px);line-height:1.08;margin-bottom:18px}
+  .edito p{color:#444;max-width:440px;margin-bottom:26px}
+  /* Boutiques */
+  .bqs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .bq{border:1px solid var(--ligne);padding:34px}
+  .bq h4{font-weight:400;font-size:13px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:12px}
+  .bq p{color:#444;font-size:13px}
+  /* Catalogue */
+  .filtres{display:flex;gap:10px 22px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--ligne);border-bottom:1px solid var(--ligne);padding:12px 0;margin-bottom:28px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase}
+  .filtres select{font:inherit;letter-spacing:inherit;text-transform:uppercase;border:0;background:transparent;padding:4px 18px 4px 0;cursor:pointer;color:var(--noir);appearance:none;background-image:linear-gradient(45deg,transparent 50%,#111 50%),linear-gradient(135deg,#111 50%,transparent 50%);background-position:calc(100% - 7px) 55%,calc(100% - 3px) 55%;background-size:4px 4px;background-repeat:no-repeat}
+  .chips{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:18px;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase}
+  .chips button{color:var(--gris);padding:2px 0}
+  .chips button.on{color:var(--noir);border-bottom:1px solid var(--noir)}
+  .nb{color:var(--gris);margin-left:auto}
+  /* Fiche produit */
+  .fiche{display:grid;grid-template-columns:1.25fr 1fr;gap:56px;padding:34px 28px 70px;max-width:1280px;margin:0 auto}
+  .fiche .img{aspect-ratio:3/4;background:#f4f2ef}
+  .fiche .img img{width:100%;height:100%;object-fit:cover}
+  .fiche .info{position:sticky;top:120px;align-self:start;padding-top:10px}
+  .retour{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gris);margin-bottom:22px;display:inline-block}
+  .fiche h1{font-weight:400;font-size:18px;letter-spacing:.16em;text-transform:uppercase;line-height:1.35}
+  .fiche .prix{font-size:16px;margin:12px 0 26px}
+  .lbl{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gris);margin:18px 0 10px}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opt{min-width:48px;padding:10px 14px;border:1px solid var(--ligne);font-size:12px;letter-spacing:.08em;transition:border-color .15s}
+  .opt:hover{border-color:var(--noir)}
+  .opt.on{border-color:var(--noir);background:var(--noir);color:#fff}
+  .opt.off{color:var(--gris2);text-decoration:line-through;cursor:default}
+  .dispo{font-size:12.5px;color:#444;margin:20px 0 22px;line-height:1.8}
+  .dispo b{font-weight:400}
+  .pt{display:inline-block;width:7px;height:7px;border-radius:50%;background:#2e7d32;margin-right:8px;vertical-align:middle}
+  .pt.non{background:#ccc}
+  .note{font-size:12px;color:var(--gris);margin-top:16px;line-height:1.7}
+  .plein{width:100%;text-align:center}
+  /* Panneau sélection */
+  .voile{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:90;opacity:0;pointer-events:none;transition:opacity .25s}
+  .voile.ouvert{opacity:1;pointer-events:auto}
+  .panneau{position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);background:#fff;z-index:100;transform:translateX(100%);transition:transform .35s cubic-bezier(.2,.7,.2,1);display:flex;flex-direction:column}
+  .panneau.ouvert{transform:none}
+  .pn-h{display:flex;justify-content:space-between;align-items:center;padding:22px 26px;border-bottom:1px solid var(--ligne);font-size:12px;letter-spacing:.24em;text-transform:uppercase}
+  .pn-c{flex:1;overflow:auto;padding:20px 26px}
+  .pn-f{padding:20px 26px;border-top:1px solid var(--ligne)}
+  .ligne{display:grid;grid-template-columns:76px 1fr auto;gap:14px;padding:14px 0;border-bottom:1px solid var(--ligne);font-size:12px}
+  .ligne img{width:76px;aspect-ratio:3/4;object-fit:cover;background:#f4f2ef}
+  .ligne .n{text-transform:uppercase;letter-spacing:.1em;font-size:11px;line-height:1.4}
+  .ligne .s{color:var(--gris);margin-top:4px}
+  .ligne button{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--gris);align-self:start}
+  .champ{display:block;margin-bottom:14px}
+  .champ span{display:block;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--gris);margin-bottom:6px}
+  .champ input,.champ select,.champ textarea{width:100%;font:inherit;font-size:14px;border:0;border-bottom:1px solid #bbb;padding:8px 0;background:transparent;border-radius:0;outline:none}
+  .champ input:focus,.champ select:focus,.champ textarea:focus{border-color:var(--noir)}
+  .case{display:flex;gap:10px;font-size:11.5px;color:#555;margin:10px 0 16px;line-height:1.5}
+  .total{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:16px}
+  .vide{color:var(--gris);text-align:center;padding:60px 10px;font-size:13px}
+  /* Pied */
+  footer{background:#f6f4f1;padding:60px 28px 30px;margin-top:40px;font-size:12.5px}
+  .ft{display:grid;grid-template-columns:repeat(4,1fr);gap:30px;margin-bottom:40px}
+  .ft h5{font-weight:400;font-size:11px;letter-spacing:.26em;text-transform:uppercase;margin-bottom:14px}
+  .ft p,.ft a{color:#555;display:block;line-height:1.9}
+  .ft a:hover{color:var(--noir)}
+  .copy{border-top:1px solid #e2ddd6;padding-top:20px;color:var(--gris);font-size:11px;letter-spacing:.1em;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  .page-txt{max-width:760px;margin:0 auto;padding:50px 28px 80px;font-size:14px;color:#333}
+  .page-txt h1{font-weight:400;font-size:15px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:28px}
+  .page-txt h2{font-weight:400;font-size:12px;letter-spacing:.24em;text-transform:uppercase;margin:28px 0 10px}
+  .page-txt p{margin-bottom:10px;line-height:1.75}
+  .chargement{padding:120px 20px;text-align:center;color:var(--gris);font-size:11px;letter-spacing:.3em;text-transform:uppercase}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--noir);color:#fff;padding:13px 22px;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;z-index:120;opacity:0;transition:all .3s;pointer-events:none}
+  .toast.on{opacity:1;transform:translateX(-50%)}
+  .menu-mob{display:none}
+  @media (max-width:900px){
+    .grille{grid-template-columns:repeat(2,1fr);gap:22px 8px}
+    .cats{grid-template-columns:1fr 1fr}
+    .edito,.bqs,.fiche{grid-template-columns:1fr}
+    .edito .ph{min-height:420px}
+    .fiche{gap:22px;padding:0 0 60px}.fiche .info{position:static;padding:0 20px}
+    .ft{grid-template-columns:1fr 1fr}
+    .hd{padding:14px 16px}.marque{font-size:18px;letter-spacing:.32em}
+    .hd-g .lien{display:none}.burger{display:block}
+    .nav{display:none}
+    .sect{padding:44px 14px}
+    .heros{height:72vh}.heros-img{grid-template-columns:1fr}.heros-img div:nth-child(2){display:none}
+    .menu-mob{display:block;position:fixed;inset:0;background:#fff;z-index:110;padding:80px 28px;transform:translateX(-100%);transition:transform .3s}
+    .menu-mob.ouvert{transform:none}
+    .menu-mob a{display:block;font-size:14px;letter-spacing:.24em;text-transform:uppercase;padding:14px 0;border-bottom:1px solid var(--ligne)}
+  }
+</style>
+</head>
+<body>
+<div class="bandeau">Mode femme du 36 au 50 · Réservez en ligne, essayez en boutique · Chartres &amp; Dreux</div>
+<header id="hd">
+  <div class="hd">
+    <div class="hd-g"><button class="burger" onclick="menuMob(true)" aria-label="Menu"><i></i><i></i><i></i></button><a class="lien" href="#/c/tout">Collection</a><a class="lien" href="#/boutiques">Boutiques</a></div>
+    <a href="#/" class="marque">Belle&amp;Jolie<small>Du 36 au 50</small></a>
+    <div class="hd-d"><a class="lien" href="#/c/tout" style="display:none" id="rech"></a><button class="lien" onclick="ouvrirSel(true)">Ma sélection (<span class="compteur" id="nbSel">0</span>)</button></div>
+  </div>
+  <nav class="nav" id="nav"></nav>
+</header>
+<div class="menu-mob" id="menuMob"><button style="position:absolute;top:22px;right:22px;font-size:22px" onclick="menuMob(false)">×</button><div id="navMob"></div></div>
+<main id="app"><div class="chargement">Chargement de la collection…</div></main>
+<footer>
+  <div class="ft">
+    <div><h5>Belle&amp;Jolie</h5><p>Prêt-à-porter féminin du 36 au 50, accessoires, bijoux et maroquinerie.</p></div>
+    <div id="ftBq"><h5>Nos boutiques</h5></div>
+    <div><h5>Informations</h5><a href="#/reservation">Comment réserver</a><a href="#/mentions">Mentions légales</a><a href="#/confidentialite">Confidentialité</a></div>
+    <div id="ftRs"><h5>Suivez-nous</h5></div>
+  </div>
+  <div class="copy"><span>© <span id="an"></span> Belle&amp;Jolie</span><span>Réservation gratuite · Paiement en boutique</span></div>
+</footer>
+<div class="voile" id="voile" onclick="ouvrirSel(false)"></div>
+<aside class="panneau" id="panneau" aria-label="Ma sélection"></aside>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+"use strict";
+firebase.initializeApp({apiKey:"AIzaSyCvVw95lpAgkt6Gj2yTlUxgNNJX-0uL4qo",authDomain:"bellejolie-caisse.firebaseapp.com",projectId:"bellejolie-caisse",storageBucket:"bellejolie-caisse.firebasestorage.app",messagingSenderId:"74749897291",appId:"1:74749897291:web:aad914030301e15d56fbce"});
+const db = firebase.firestore(), COL = db.collection("bellejolie");
+const VILLES = {boutique_1:"Chartres", boutique_2:"Dreux"};
+let META = null, ARTICLES = [], SEL = [];
+try { SEL = JSON.parse(localStorage.getItem("bj_site_sel")||"[]"); } catch(e) { SEL = []; }
+const $ = id => document.getElementById(id);
+const esc = t => String(t==null?"":t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eur = n => (Math.round((n||0)*100)/100).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+const enc = s => encodeURIComponent(s);
+
+// ── Cache local (IndexedDB) : un visiteur qui revient ne relit que « site_meta » (1 lecture) ──
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open("bj_site", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const idbGet = k => idb().then(d => new Promise(r => { const q = d.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(undefined); })).catch(() => undefined);
+const idbSet = (k, v) => idb().then(d => new Promise(r => { const t = d.transaction("kv","readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = () => r(true); t.onerror = () => r(false); })).catch(() => false);
+
+async function charger() {
+  try {
+    const m = await COL.doc("site_meta").get();
+    if(!m.exists) { $("app").innerHTML = '<div class="chargement">La collection arrive très bientôt.</div>'; return; }
+    META = m.data().value;
+    const cache = await idbGet("cat");
+    if(cache && cache.version === META.version) ARTICLES = cache.articles;
+    else {
+      const docs = await Promise.all(Array.from({length: META.nbMorceaux}, (_, i) => COL.doc("site_cat_"+i).get()));
+      ARTICLES = docs.flatMap(d => d.exists ? (d.data().value||[]) : []);
+      idbSet("cat", {version: META.version, articles: ARTICLES});
+    }
+  } catch(e) {
+    console.error(e);
+    const cache = await idbGet("cat"); if(cache) ARTICLES = cache.articles;
+    if(!ARTICLES.length) { $("app").innerHTML = '<div class="chargement">Le site est momentanément indisponible. Merci de réessayer plus tard.</div>'; return; }
+  }
+  SEL = SEL.filter(s => ARTICLES.some(a => a.id===s.id));
+  pied(); majCompteur(); route();
+}
+
+// ── Navigation ──
+const ORDRE_CATS = ["Robes","Hauts","Pulls & Gilets","Pantalons","Jupes","Ensembles","Combinaisons","Vestes","Manteaux","Shorts","Chaussures","Accessoires","Bijoux","Foulards","Chaussettes","Beauté","Décoration"];
+function catsPresentes() { const s = new Set(ARTICLES.map(a=>a.cat).filter(Boolean)); return ORDRE_CATS.filter(c=>s.has(c)).concat([...s].filter(c=>!ORDRE_CATS.includes(c))); }
+function navs() {
+  const liens = [['#/c/nouveautes','Nouveautés'],['#/c/tout','Tout voir']].concat(catsPresentes().map(c=>['#/c/'+enc(c), c]));
+  if(ARTICLES.some(a=>a.prixAvant)) liens.push(['#/c/bonnes-affaires','Bonnes affaires']);
+  const h = location.hash;
+  $("nav").innerHTML = liens.map(([u,t]) => `<a class="lien${h===u?' actif':''}" href="${u}">${esc(t)}</a>`).join("");
+  $("navMob").innerHTML = liens.concat([['#/boutiques','Nos boutiques'],['#/reservation','Comment réserver']]).map(([u,t]) => `<a href="${u}" onclick="menuMob(false)">${esc(t)}</a>`).join("");
+}
+window.menuMob = o => $("menuMob").classList.toggle("ouvert", o);
+window.addEventListener("hashchange", route);
+window.addEventListener("scroll", () => $("hd").classList.toggle("ombre", scrollY > 10), {passive:true});
+
+function route() {
+  navs();
+  const h = decodeURIComponent(location.hash.replace(/^#\/?/,""));
+  const [p, a] = [h.split("/")[0], h.split("/").slice(1).join("/")];
+  if(p==="c") pageCatalogue(a||"tout");
+  else if(p==="p") pageProduit(a);
+  else if(p==="boutiques") pageBoutiques();
+  else if(p==="reservation") pageTexte("reservation");
+  else if(p==="mentions") pageTexte("mentions");
+  else if(p==="confidentialite") pageTexte("confidentialite");
+  else pageAccueil();
+  window.scrollTo(0,0);
+}
+
+// ── Cartes produit ──
+const estNouveau = a => a.ajout && (Date.now() - new Date(a.ajout).getTime()) < 21*864e5;
+function prixHTML(a) { return a.prixAvant ? `<div class="prix"><s>${eur(a.prixAvant)}</s><span class="vd">${eur(a.prix)}</span></div>` : `<div class="prix">${eur(a.prix)}</div>`; }
+function carte(a) {
+  const tag = a.prixAvant ? '<span class="tag r">Bonne affaire</span>' : estNouveau(a) ? '<span class="tag">Nouveau</span>' : a.gt ? '<span class="tag">Grande taille</span>' : "";
+  return `<a class="carte" href="#/p/${enc(a.id)}"><div class="img"><img loading="lazy" src="${a.photo}" alt="${esc(a.nom)}">${tag}</div>
+    <div class="nom">${esc(a.nom)}</div>${a.marque?`<div class="marq">${esc(a.marque)}</div>`:""}${prixHTML(a)}</a>`;
+}
+
+// ── Accueil ──
+function pageAccueil() {
+  const nouv = ARTICLES.slice(0, 8), h1 = ARTICLES[0], h2 = ARTICLES[1] || ARTICLES[0];
+  const cats = catsPresentes().slice(0, 6).map(c => ({c, a: ARTICLES.find(x=>x.cat===c)}));
+  const ed = ARTICLES[2] || h1;
+  $("app").innerHTML = `
+    <section class="heros"><div class="heros-img"><div style="background-image:url('${h1?h1.photo:""}')"></div><div style="background-image:url('${h2?h2.photo:""}')"></div></div>
+      <div class="heros-txt"><h1>La nouvelle collection</h1><p>Du 36 au 50 · Chartres &amp; Dreux</p><a class="btn" href="#/c/nouveautes">Découvrir</a></div></section>
+    <section class="sect"><div class="titre"><h2>Nouveautés</h2><a href="#/c/nouveautes">Tout voir</a></div><div class="grille">${nouv.map(carte).join("")}</div></section>
+    <section class="edito"><div class="ph" style="background-image:url('${ed?ed.photo:""}')"></div>
+      <div class="tx"><div class="u" style="font-size:11px;color:var(--gris);margin-bottom:16px">Réservez en ligne</div><h3>Choisissez ici,<br>essayez en boutique.</h3>
+      <p>Ajoutez vos coups de cœur à votre sélection et réservez-les gratuitement. Nous les mettons de côté pendant 48 h dans la boutique de votre choix : vous essayez, et vous ne payez que ce que vous gardez.</p>
+      <div><a class="btn btn-n" href="#/reservation">Comment ça marche</a></div></div></section>
+    <section class="sect"><div class="titre"><h2>Les catégories</h2><a href="#/c/tout">Toute la collection</a></div>
+      <div class="cats">${cats.map(x=>`<a class="cat" href="#/c/${enc(x.c)}"><div style="background-image:url('${x.a?x.a.photo:""}')"></div><span>${esc(x.c)}</span></a>`).join("")}</div></section>
+    <section class="sect" style="padding-top:20px">${boutiquesHTML()}</section>`;
+}
+function boutiquesHTML() {
+  const bq = (META&&META.boutiques)||[];
+  return `<div class="titre"><h2>Nos boutiques</h2></div><div class="bqs">${bq.map(b=>`<div class="bq"><h4>Belle&amp;Jolie ${esc(b.ville)}</h4><p>${esc(b.adresse)}</p><p style="margin-top:10px;color:var(--gris)">${esc(b.horaires).replace(/\|/g,"<br>")}</p><p style="margin-top:16px"><a class="lien" style="font-size:11px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${enc("Belle&Jolie "+b.adresse)}">Itinéraire</a></p></div>`).join("")}</div>`;
+}
+function pageBoutiques() { $("app").innerHTML = `<section class="sect">${boutiquesHTML()}</section>`; }
+
+// ── Catalogue ──
+let F = {taille:"", boutique:"", tri:"nouv"};
+function pageCatalogue(c) {
+  const titre = c==="tout" ? "Toute la collection" : c==="nouveautes" ? "Nouveautés" : c==="bonnes-affaires" ? "Bonnes affaires" : c;
+  let l = ARTICLES.filter(a => c==="tout" || (c==="nouveautes" ? estNouveau(a) || ARTICLES.indexOf(a) < 24 : c==="bonnes-affaires" ? !!a.prixAvant : a.cat===c));
+  const tailles = [...new Set(l.flatMap(a => a.tailles))].sort((x,y)=>(parseInt(x)||999)-(parseInt(y)||999) || String(x).localeCompare(String(y)));
+  if(F.taille) l = l.filter(a => dispoTaille(a, F.taille, F.boutique));
+  if(F.boutique) l = l.filter(a => a.dispo && a.dispo[F.boutique]);
+  if(F.tri==="pa") l = l.slice().sort((a,b)=>a.prix-b.prix); else if(F.tri==="pd") l = l.slice().sort((a,b)=>b.prix-a.prix);
+  $("app").innerHTML = `<section class="sect"><div class="titre"><h2>${esc(titre)}</h2></div>
+    <div class="filtres">
+      <select onchange="F.taille=this.value;route()"><option value="">Taille</option>${tailles.map(t=>`<option ${F.taille===t?"selected":""} value="${esc(t)}">${esc(t)}</option>`).join("")}</select>
+      <select onchange="F.boutique=this.value;route()"><option value="">Boutique</option>${Object.entries(VILLES).map(([k,v])=>`<option ${F.boutique===k?"selected":""} value="${k}">${v}</option>`).join("")}</select>
+      <select onchange="F.tri=this.value;route()"><option value="nouv" ${F.tri==="nouv"?"selected":""}>Nouveautés</option><option value="pa" ${F.tri==="pa"?"selected":""}>Prix croissant</option><option value="pd" ${F.tri==="pd"?"selected":""}>Prix décroissant</option></select>
+      <span class="nb">${l.length} article${l.length>1?"s":""}</span></div>
+    ${l.length ? `<div class="grille">${l.map(carte).join("")}</div>` : `<div class="vide">Aucun article ne correspond à votre recherche.</div>`}</section>`;
+}
+function dispoTaille(a, t, b) {
+  return Object.entries(a.dispo||{}).some(([bid, d]) => (!b || bid===b) && (d.variantes && d.variantes.length ? d.variantes.some(v => v.t===t && v.n>0) : (a.tailles||[]).includes(t)));
+}
+
+// ── Fiche produit ──
+let CHOIX = {t:"", c:""};
+function pageProduit(id) {
+  const a = ARTICLES.find(x => x.id===id); if(!a) { $("app").innerHTML = '<div class="chargement">Cet article n\'est plus disponible.</div>'; return; }
+  CHOIX = {t:"", c:""};
+  renderProduit(a);
+}
+function variantesDe(a) { return Object.entries(a.dispo||{}).flatMap(([b,d]) => (d.variantes||[]).map(v => ({...v, b}))); }
+function enStock(a, t, c) {
+  const vs = variantesDe(a);
+  if(!vs.length) return Object.entries(a.dispo||{}).filter(([b,d]) => d.stock>0).map(([b]) => b);
+  return [...new Set(vs.filter(v => (!t || v.t===t) && (!c || v.c===c) && v.n>0).map(v => v.b))];
+}
+function renderProduit(a) {
+  const vs = variantesDe(a);
+  const tailles = a.tailles.length ? a.tailles : [...new Set(vs.map(v=>v.t).filter(Boolean))];
+  const couleurs = a.couleurs.length ? a.couleurs : [...new Set(vs.map(v=>v.c).filter(Boolean))];
+  const besoinT = tailles.length > 0, besoinC = couleurs.length > 1;
+  const ok = (!besoinT || CHOIX.t) && (!besoinC || CHOIX.c);
+  const ou = enStock(a, CHOIX.t, CHOIX.c);
+  const btns = (liste, k) => liste.map(x => { const dispo = enStock(a, k==="t"?x:CHOIX.t, k==="c"?x:CHOIX.c).length>0;
+    return `<button class="opt${CHOIX[k]===x?" on":""}${dispo?"":" off"}" ${dispo?`onclick="CHOIX.${k}=CHOIX.${k}==='${esc(x)}'?'':'${esc(x)}';renderProduit(ARTICLES.find(z=>z.id==='${esc(a.id)}'))"`:"disabled"}>${esc(x)}</button>`; }).join("");
+  const similaires = ARTICLES.filter(x => x.cat===a.cat && x.id!==a.id).slice(0,4);
+  $("app").innerHTML = `<div class="fiche"><div class="img"><img src="${a.photo}" alt="${esc(a.nom)}"></div>
+    <div class="info"><a class="retour" href="#/c/${enc(a.cat||"tout")}">← ${esc(a.cat||"Collection")}</a>
+      <h1>${esc(a.nom)}</h1>${a.marque?`<div class="marq" style="color:var(--gris);margin-top:4px">${esc(a.marque)}</div>`:""}
+      ${prixHTML(a)}
+      ${besoinC||couleurs.length===1?`<div class="lbl">Couleur${couleurs.length===1?" : "+esc(couleurs[0]):""}</div>${besoinC?`<div class="opts">${btns(couleurs,"c")}</div>`:""}`:""}
+      ${besoinT?`<div class="lbl">Taille</div><div class="opts">${btns(tailles,"t")}</div>`:""}
+      ${a.gt?`<div class="note" style="margin-top:12px">Coupe grande taille</div>`:""}
+      <div class="dispo">${Object.entries(VILLES).map(([b,v]) => `<div><span class="pt${ou.includes(b)?"":" non"}"></span><b>${v}</b> — ${ou.includes(b)?"disponible":"indisponible"}${ok?"":" (selon taille)"}</div>`).join("")}</div>
+      <button class="btn btn-n plein" ${ok&&ou.length?"":"disabled"} onclick="ajouterSel('${esc(a.id)}')">${!ok?(besoinT&&!CHOIX.t?"Choisissez une taille":"Choisissez une couleur"):ou.length?"Ajouter à ma sélection":"Indisponible"}</button>
+      <div class="note">Réservation gratuite et sans engagement. Nous mettons l'article de côté 48 h dans la boutique choisie : vous l'essayez et vous réglez sur place.</div>
+    </div></div>
+    ${similaires.length?`<section class="sect" style="padding-top:0"><div class="titre"><h2>Vous aimerez aussi</h2></div><div class="grille">${similaires.map(carte).join("")}</div></section>`:""}`;
+}
+
+// ── Sélection & réservation ──
+function majCompteur() { $("nbSel").textContent = SEL.length; try { localStorage.setItem("bj_site_sel", JSON.stringify(SEL)); } catch(e) {} }
+window.ajouterSel = id => {
+  if(SEL.some(s => s.id===id && s.t===CHOIX.t && s.c===CHOIX.c)) { toast("Déjà dans votre sélection"); return; }
+  if(SEL.length >= 8) { toast("8 articles maximum par réservation"); return; }
+  SEL.push({id, t:CHOIX.t, c:CHOIX.c}); majCompteur(); toast("Ajouté à votre sélection"); ouvrirSel(true);
+};
+window.retirerSel = i => { SEL.splice(i,1); majCompteur(); renderSel(); };
+window.ouvrirSel = o => { $("panneau").classList.toggle("ouvert", o); $("voile").classList.toggle("ouvert", o); if(o) renderSel(); };
+let ETAPE = "liste";
+function boutiquesCommunes() { return Object.keys(VILLES).filter(b => SEL.every(s => { const a = ARTICLES.find(x=>x.id===s.id); return a && enStock(a, s.t, s.c).includes(b); })); }
+function renderSel() {
+  const lignes = SEL.map((s,i) => { const a = ARTICLES.find(x=>x.id===s.id); if(!a) return "";
+    return `<div class="ligne"><img src="${a.photo}" alt=""><div><div class="n">${esc(a.nom)}</div><div class="s">${[s.c, s.t?"Taille "+s.t:""].filter(Boolean).map(esc).join(" · ")}</div><div class="prix" style="font-size:12px">${eur(a.prix)}</div></div><button onclick="retirerSel(${i})">Retirer</button></div>`; }).join("");
+  const total = SEL.reduce((t,s) => t + ((ARTICLES.find(x=>x.id===s.id)||{}).prix||0), 0);
+  const communes = boutiquesCommunes();
+  let pied = "";
+  if(!SEL.length) pied = `<a class="btn btn-n plein" href="#/c/tout" onclick="ouvrirSel(false)">Découvrir la collection</a>`;
+  else if(ETAPE==="liste") pied = `<div class="total"><span>Total estimé</span><span>${eur(total)}</span></div><button class="btn btn-n plein" onclick="ETAPE='form';renderSel()">Réserver en boutique</button><div class="note" style="text-align:center">Aucun paiement en ligne</div>`;
+  else pied = `<div class="total"><span>Total estimé</span><span>${eur(total)}</span></div><button class="btn btn-n plein" id="btnResa" onclick="envoyerResa()">Confirmer la réservation</button>`;
+  const form = ETAPE==="form" && SEL.length ? `<div style="margin-top:22px">
+      <label class="champ"><span>Boutique de retrait</span><select id="fB">${communes.length ? communes.map(b=>`<option value="${b}">${VILLES[b]}</option>`).join("") : `<option value="">Articles répartis entre les deux boutiques — nous vous contactons</option>`}</select></label>
+      <label class="champ"><span>Prénom et nom</span><input id="fN" autocomplete="name" required></label>
+      <label class="champ"><span>Téléphone</span><input id="fT" type="tel" autocomplete="tel" required></label>
+      <label class="champ"><span>E-mail</span><input id="fE" type="email" autocomplete="email"></label>
+      <label class="champ"><span>Message (facultatif)</span><textarea id="fM" rows="2"></textarea></label>
+      <label class="case"><input type="checkbox" id="fC"> J'accepte que Belle&amp;Jolie utilise ces informations pour traiter ma réservation et me recontacter. <a href="#/confidentialite" onclick="ouvrirSel(false)" style="text-decoration:underline">En savoir plus</a></label>
+    </div>` : "";
+  $("panneau").innerHTML = `<div class="pn-h"><span>${ETAPE==="form"&&SEL.length?"Vos coordonnées":"Ma sélection"}</span><button onclick="ouvrirSel(false)" style="font-size:20px">×</button></div>
+    <div class="pn-c">${SEL.length ? lignes+form : `<div class="vide">Votre sélection est vide.</div>`}${ETAPE==="form"&&SEL.length?`<button class="note" onclick="ETAPE='liste';renderSel()" style="text-decoration:underline">← Revenir à la sélection</button>`:""}</div>
+    <div class="pn-f">${pied}</div>`;
+}
+window.envoyerResa = async () => {
+  const n = $("fN").value.trim(), t = $("fT").value.trim(), e = $("fE").value.trim();
+  if(n.length < 2) return toast("Indiquez votre nom");
+  if(t.replace(/\D/g,"").length < 10) return toast("Indiquez un téléphone valide");
+  if(!$("fC").checked) return toast("Merci d'accepter le traitement de vos informations");
+  const b = $("btnResa"); b.disabled = true; b.textContent = "Envoi…";
+  const id = "web_resa__" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2,7);
+  const articles = SEL.map(s => { const a = ARTICLES.find(x=>x.id===s.id)||{}; return {id:s.id, nom:a.nom||"", prix:a.prix||0, taille:s.t||"", couleur:s.c||""}; });
+  try {
+    await COL.doc(id).set({ value: { boutique: $("fB").value||"", client: {nom:n, tel:t, email:e}, message: $("fM").value.trim().slice(0,500),
+      articles, total: articles.reduce((x,a)=>x+a.prix,0), statut:"nouvelle", creeLe: new Date().toISOString() }, maj: new Date().toISOString() });
+    SEL = []; majCompteur(); ETAPE = "liste";
+    $("panneau").innerHTML = `<div class="pn-h"><span>Merci</span><button onclick="ouvrirSel(false)" style="font-size:20px">×</button></div>
+      <div class="pn-c" style="text-align:center;padding-top:60px"><div class="u" style="font-size:13px;margin-bottom:18px">Réservation envoyée</div>
+      <p style="color:#555;line-height:1.8">Merci ${esc(n.split(" ")[0])} ! Nous préparons vos articles et vous contactons très vite pour confirmer.<br>Ils vous attendent 48 h en boutique.</p></div>
+      <div class="pn-f"><a class="btn btn-n plein" href="#/" onclick="ouvrirSel(false)">Continuer</a></div>`;
+  } catch(err) { console.error(err); b.disabled = false; b.textContent = "Confirmer la réservation"; toast("Envoi impossible, réessayez dans un instant"); }
+};
+
+// ── Pages texte ──
+function pageTexte(k) {
+  const bq = (META&&META.boutiques)||[];
+  const T = {
+    reservation: `<h1>Comment réserver</h1>
+      <h2>1. Choisissez</h2><p>Parcourez la collection et ajoutez vos coups de cœur à votre sélection, dans votre taille.</p>
+      <h2>2. Réservez</h2><p>Indiquez la boutique de votre choix et vos coordonnées. La réservation est gratuite et sans engagement : aucun paiement en ligne.</p>
+      <h2>3. Essayez en boutique</h2><p>Nous vous confirmons la réservation par téléphone ou par e-mail. Vos articles vous attendent 48 h. Vous les essayez et vous ne réglez que ce que vous gardez.</p>
+      <h2>Bon à savoir</h2><p>Nos pièces existent souvent en petites quantités : la disponibilité affichée est mise à jour régulièrement et confirmée lors de notre appel.</p>`,
+    mentions: `<h1>Mentions légales</h1>
+      <h2>Éditeur du site</h2><p>Belle&amp;Jolie — société par actions simplifiée unipersonnelle (SASU)${META&&META.siret?`<br>SIRET : ${esc(META.siret)}`:""}${META&&META.siege?`<br>Siège social : ${esc(META.siege)}`:""}</p>
+      <p>Boutiques : ${bq.map(b=>esc(b.adresse)).join(" · ")}</p>
+      <p>Directrice de la publication : Élodie Couespel</p>
+      <h2>Hébergement</h2><p>GitHub Pages — GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.</p>
+      <h2>Propriété intellectuelle</h2><p>Les textes et photographies de ce site appartiennent à Belle&amp;Jolie. Toute reproduction est interdite sans autorisation.</p>`,
+    confidentialite: `<h1>Confidentialité</h1>
+      <p>Les informations saisies lors d'une réservation (nom, téléphone, e-mail, message) servent uniquement à traiter votre réservation et à vous recontacter. Elles ne sont jamais revendues ni transmises à des tiers.</p>
+      <p>Elles sont conservées 12 mois au maximum. Vous pouvez demander à tout moment leur consultation, leur rectification ou leur suppression en boutique ou via nos réseaux sociaux.</p>
+      <p>Ce site n'utilise aucun cookie publicitaire ni outil de suivi. Votre sélection est simplement gardée dans votre navigateur.</p>`
+  };
+  $("app").innerHTML = `<div class="page-txt">${T[k]||""}</div>`;
+}
+function pied() {
+  const bq = (META&&META.boutiques)||[], rs = (META&&META.reseaux)||{};
+  $("ftBq").innerHTML = `<h5>Nos boutiques</h5>` + bq.map(b=>`<p><span style="color:var(--noir)">${esc(b.ville)}</span><br>${esc(b.adresse)}</p>`).join("");
+  $("ftRs").innerHTML = `<h5>Suivez-nous</h5>` + [["Instagram",rs.instagram],["Facebook",rs.facebook],["TikTok",rs.tiktok]].filter(x=>x[1]).map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join("");
+  $("an").textContent = new Date().getFullYear();
+}
+let _tt; function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(_tt); _tt = setTimeout(()=>el.classList.remove("on"), 2200); }
+charger();
+</script>
+</body>
+</html>
