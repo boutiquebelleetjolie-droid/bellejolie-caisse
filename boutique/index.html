@@ -255,6 +255,7 @@
 <aside class="panneau" id="panneau" aria-label="Ma sélection"></aside>
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
@@ -456,15 +457,34 @@ async function pageCompte(jetonUrl) {
     <p style="font-size:12px;color:var(--gris);margin-top:18px">Pas encore de compte ? Créez-le en boutique : 5 € offerts en bienvenue.</p></div></section>`;
 }
 window.quitterCompte = () => { try { localStorage.removeItem("bj_cpt"); } catch(e) {} CPT = null; majBandeCpt(); pageCompte(""); };
+const sha256hex = async t => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))), x => x.toString(16).padStart(2,"0")).join("");
+async function configMail() {
+  const docs = await Promise.all(["bj_ejs_service","bj_ejs_template","bj_ejs_key"].map(k => COL.doc(k).get()));
+  const v = docs.map(d => (d.exists && d.data().value) || "");
+  if(!v[0] || !v[1] || !v[2] || !window.emailjs) throw new Error("mail indisponible");
+  return v;
+}
+function mailLienHTML(lien, prenom) {
+  return "<div style='background:#f7f1ea;padding:24px 10px;font-family:Helvetica,Arial,sans-serif'><table align='center' cellpadding='0' cellspacing='0' style='max-width:560px;width:100%;background:#fff'><tr><td style='background:#f3dcd8;text-align:center;padding:22px'><div style='font-family:Georgia,serif;font-size:30px;color:#141414'>Belle<span style='color:#c8476f'>&amp;</span>Jolie</div><div style='font-size:10px;letter-spacing:4px;color:#a8865a;margin-top:4px'>DU 36 AU 50</div></td></tr><tr><td style='padding:26px 28px;font-size:14px;color:#444;line-height:1.6'>"
+    + "<p style='margin:0 0 14px;color:#222;font-size:15px'>Bonjour"+(prenom?" "+esc(prenom):"")+",</p><p>Voici votre accès personnel pour découvrir vos avantages fidélité et nos offres du moment :</p>"
+    + "<p style='text-align:center;margin:24px 0'><a href='"+lien+"' style='background:#141414;color:#fff;text-decoration:none;padding:14px 28px;font-size:12px;letter-spacing:3px'>VOIR MES AVANTAGES</a></p><p style='font-size:12px;color:#888'>Ce lien est personnel : ne le transférez pas.</p>"
+    + "</td></tr><tr><td style='text-align:center;padding:14px;font-size:10px;color:#aaa'>Vous recevez ce message car votre adresse a été saisie sur notre site. Si ce n'est pas vous, ignorez-le simplement.</td></tr></table></div>";
+}
 window.demanderCompte = async () => {
   const e = $("cE").value.trim().toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return toast("Indiquez une adresse e-mail valide");
-  const dern = +(localStorage.getItem("bj_cpt_dem")||0); if(Date.now()-dern < 5*60e3) return toast("Demande déjà envoyée, vérifiez vos e-mails");
+  const dern = +(localStorage.getItem("bj_cpt_dem")||0); if(Date.now()-dern < 3*60e3) return toast("Demande déjà envoyée, vérifiez vos e-mails");
   const b = $("btnCpt"); b.disabled = true; b.textContent = "Envoi…";
   try {
-    await COL.doc("web_cpt_req__" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2,8)).set({value: {email: e, creeLe: new Date().toISOString()}});
+    const idx = await COL.doc("web_cpt_mail__" + await sha256hex("bjmail|"+e)).get();
+    if(idx.exists && idx.data().value && idx.data().value.t) {
+      const tok = idx.data().value.t, [sv, tp, pk] = await configMail();
+      let prenom = ""; try { const d = await COL.doc("web_cpt__"+tok).get(); prenom = d.exists ? (d.data().value.prenom||"") : ""; } catch(x) {}
+      const lien = location.href.split("#")[0] + "#/compte/" + tok;
+      await emailjs.send(sv, tp, {to_email: e, to_name: prenom, subject: "Vos avantages Belle&Jolie", message: mailLienHTML(lien, prenom)}, {publicKey: pk});
+    }
     try { localStorage.setItem("bj_cpt_dem", Date.now()); } catch(x) {}
-    $("app").querySelector(".cpt").innerHTML = `<h1>Merci !</h1><div class="st">Vérifiez votre boîte mail</div><p style="color:#555">Si un compte fidélité existe avec <b>${esc(e)}</b>, vous allez recevoir un lien personnel (pensez à regarder dans les indésirables). En dehors des heures d'ouverture, il arrive à l'ouverture de la boutique.</p><p style="margin-top:24px"><a class="btn btn-n" href="#/">Retour à l'accueil</a></p>`;
+    $("app").querySelector(".cpt").innerHTML = `<h1>Merci !</h1><div class="st">Vérifiez votre boîte mail</div><p style="color:#555">Si un compte fidélité existe avec <b>${esc(e)}</b>, vous allez recevoir un lien personnel dans quelques instants (pensez à regarder dans les indésirables).</p><p style="margin-top:24px"><a class="btn btn-n" href="#/">Retour à l'accueil</a></p>`;
   } catch(x) { b.disabled = false; b.textContent = "Recevoir mon lien"; toast("Envoi impossible, réessayez plus tard"); }
 };
 function pageRecherche() {

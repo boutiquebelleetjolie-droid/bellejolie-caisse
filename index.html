@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v308";
+const APP_VERSION = "v309";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -977,7 +977,7 @@ async function envoyerMailResaWeb(k, r, type="recu", motCle="") {
     if(!moi) return false;
   }
   const cf = (STATE.clients||[]).find(x => normStr(x.email||"").trim()===normStr(email));
-  if(cf) { try { if(!cf.webToken) { cf.webToken = jetonAleatoire(); cf.majLe = new Date().toISOString(); lsSet("bj_clients", STATE.clients); } await publierCompteWeb(cf); } catch(e) {} }
+  let tokCf = ""; if(cf) { try { tokCf = await jetonClient(cf); await publierCompteWeb(cf); } catch(e) {} }
   const prenom = (cf && cf.prenom) || String(c.nom||"").split(" ")[0] || "";
   const bq = ADRESSES_BOUTIQUES.find(b => (BOUTIQUES.find(x=>x.id===r.boutique)||{}).nom===b.ville) || ADRESSES_BOUTIQUES[r.boutique==="boutique_2"?1:0];
   const lim = new Date(Date.now()+48*3600e3);
@@ -994,7 +994,7 @@ async function envoyerMailResaWeb(k, r, type="recu", motCle="") {
     + "<p style='font-size:14px;color:#444;line-height:1.6;margin:0 0 18px'>"+intro+"</p>"
     + "<table width='100%' cellpadding='0' cellspacing='0'>"+arts+"<tr><td style='padding-top:10px;font-size:14px;font-weight:bold'>Total</td><td style='padding-top:10px;text-align:right;font-size:14px;font-weight:bold'>"+eur(r.total)+"</td></tr></table>"
     + (av.length ? "<div style='background:#fbeeeb;border-left:3px solid #c8476f;padding:14px 16px;margin:22px 0 0'><div style='font-size:11px;letter-spacing:2px;color:#c8476f;margin-bottom:8px'>VOS AVANTAGES</div>"+av.map(x=>"<p style='font-size:14px;color:#333;margin:6px 0;line-height:1.5'>"+x+"</p>").join("")+"<p style='font-size:12px;color:#888;margin:8px 0 0'>Ils seront appliqués en boutique lors de votre passage.</p></div>" : "")
-    + (cf && cf.webToken ? "<p style='margin:16px 0 0;font-size:13px'><a href='"+URL_SITE+"#/compte/"+cf.webToken+"' style='color:#c8476f'>Voir tous mes avantages en ligne →</a></p>" : "")
+    + (tokCf ? "<p style='margin:16px 0 0;font-size:13px'><a href='"+URL_SITE+"#/compte/"+tokCf+"' style='color:#c8476f'>Voir tous mes avantages en ligne →</a></p>" : "")
     + (!cf ? "<p style='font-size:13px;color:#666;margin:20px 0 0;line-height:1.5'>Pas encore de compte fidélité ? Demandez-le en boutique : <b>5 € offerts</b> en bienvenue et des remises à chaque palier.</p>" : "")
     + "<div style='border-top:1px solid #eee;margin-top:24px;padding-top:16px;font-size:13px;color:#555;line-height:1.6'><b>Belle&amp;Jolie "+echapResa(bq.ville)+"</b>"+(bq.ville==="Chartres"?" — Galerie Monoprix":"")+"<br>"+echapResa(bq.adresse)+"<br><span style='color:#888'>"+echapResa(bq.horaires).replace(/\|/g,"<br>")+"</span></div>"
     + "</td></tr><tr><td style='text-align:center;padding:14px;font-size:10px;color:#aaa'>Merci de ne pas répondre directement à cet e-mail · <a href='mailto:boutiquebelleetjolie@gmail.com' style='color:#993556'>boutiquebelleetjolie@gmail.com</a></td></tr></table></div>";
@@ -1012,15 +1012,29 @@ function contenuCompteWeb(cf) {
   let carte = null; try { const pf = profilFidelite(cf.id, 0); carte = pf.programme===1 ? {type:20, n: pf.nb40Total%8, sur:8} : {type:15, n: Math.min(pf.nbSous40,6), sur:6}; } catch(e) {}
   return {prenom: cf.prenom||"", avantages: avantagesClientTexte(cf), carte, maj: new Date().toISOString()};
 }
-const _sigCpt = {};
+// v309 : le site envoie lui-même le lien (même caisse fermée) grâce à un index « e-mail haché → jeton » publié par la caisse
+const sha256hex = async t => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))), x => x.toString(16).padStart(2,"0")).join("");
+const emailNormWeb = e => String(e||"").trim().toLowerCase();
+async function jetonClient(c) { return c.webToken || (await sha256hex("bjcpt|"+c.id+"|v1")).slice(0,32); }
+let _sigCpt = {}; try { _sigCpt = JSON.parse(localStorage.getItem("bj_sig_cpt")||"{}"); } catch(e) { _sigCpt = {}; }
+const sauverSigCpt = () => { try { localStorage.setItem("bj_sig_cpt", JSON.stringify(_sigCpt)); } catch(e) {} };
 async function publierCompteWeb(cf) {
-  if(!cf || !cf.webToken || !_fbDb) return;
-  const v = contenuCompteWeb(cf), sig = JSON.stringify({...v, maj: ""});
-  if(_sigCpt[cf.webToken]===sig) return;
-  await _fbDb.collection("bellejolie").doc("web_cpt__"+cf.webToken).set({value: v});
-  _sigCpt[cf.webToken] = sig;
+  if(!cf || !_fbDb) return;
+  const tok = await jetonClient(cf), v = contenuCompteWeb(cf);
+  const sig = (await sha256hex(JSON.stringify({...v, maj: ""}))).slice(0,12);
+  const col = _fbDb.collection("bellejolie");
+  if(_sigCpt[tok]!==sig) { await col.doc("web_cpt__"+tok).set({value: v}); _sigCpt[tok] = sig; sauverSigCpt(); }
+  const em = emailNormWeb(cf.email);
+  if(em) { const h = await sha256hex("bjmail|"+em); if(_sigCpt["i_"+tok]!==h) { await col.doc("web_cpt_mail__"+h).set({value: {t: tok}}); _sigCpt["i_"+tok] = h; sauverSigCpt(); } }
 }
-setInterval(() => { if(!_fbDb) return; (STATE.clients||[]).filter(c => c.webToken).forEach(c => publierCompteWeb(c).catch(()=>{})); }, 20*60*1000);
+let _pubCptEnCours = false;
+async function publierTousComptesWeb() {
+  if(!_fbDb || _pubCptEnCours || document.visibilityState==="hidden") return;
+  _pubCptEnCours = true;
+  try { for(const c of (STATE.clients||[]).filter(c => emailNormWeb(c.email).includes("@"))) { try { await publierCompteWeb(c); } catch(e) {} } } finally { _pubCptEnCours = false; }
+}
+setTimeout(publierTousComptesWeb, 25000);
+setInterval(publierTousComptesWeb, 20*60*1000);
 let _cptTraitesJour = {j:"", n:0};
 async function traiterDemandeCompte(k, r) {
   if(!r || r.traite || Date.now() - new Date(r.creeLe||0).getTime() > 6*3600e3) return;
@@ -1039,9 +1053,8 @@ async function traiterDemandeCompte(k, r) {
   const pied = "</td></tr><tr><td style='text-align:center;padding:14px;font-size:10px;color:#aaa'>Vous recevez ce message car votre adresse a été saisie sur notre site. Si ce n'est pas vous, ignorez-le simplement.</td></tr></table></div>";
   let html, sujet;
   if(cf) {
-    if(!cf.webToken) { cf.webToken = jetonAleatoire(); cf.majLe = new Date().toISOString(); lsSet("bj_clients", STATE.clients); }
-    delete _sigCpt[cf.webToken]; await publierCompteWeb(cf);
-    const lien = URL_SITE + "#/compte/" + cf.webToken;
+    await publierCompteWeb(cf);
+    const lien = URL_SITE + "#/compte/" + (await jetonClient(cf));
     sujet = "Vos avantages Belle&Jolie";
     html = entete + "<p style='margin:0 0 14px;color:#222;font-size:15px'>Bonjour "+echapResa(cf.prenom||"")+",</p><p>Voici votre accès personnel pour découvrir vos avantages fidélité et nos offres du moment :</p>"
       + "<p style='text-align:center;margin:24px 0'><a href='"+lien+"' style='background:#141414;color:#fff;text-decoration:none;padding:14px 28px;font-size:12px;letter-spacing:3px'>VOIR MES AVANTAGES</a></p>"
