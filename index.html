@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v302";
+const APP_VERSION = "v303";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -4173,6 +4173,7 @@ function compresserPhotoSite(dataUrl, max=560, q=0.72) {
       res(c.toDataURL("image/jpeg", q)); };
     im.onerror = () => res(""); im.src = dataUrl; } catch(e) { res(""); } });
 }
+const cleSite = p => String(p.ref||p.barcode||p.id).replace(/[^A-Za-z0-9_-]/g, "_");
 function dispoVariantes(p) {
   const sv = p.stockVariantes||{}, cles = Object.keys(sv).filter(k => (parseInt(sv[k])||0) > 0);
   if(!cles.length) return [];
@@ -4181,7 +4182,7 @@ function dispoVariantes(p) {
 }
 window.publierCatalogueSite = async () => {
   if(STATE.vendeur?.id!=="V1" || !_fbDb) { alert("Connexion au cloud nécessaire."); return; }
-  if(!confirm("🌐 Publier le catalogue sur le site ?\n\nSeuls les articles AVEC PHOTO et EN STOCK (Chartres + Dreux) sont publiés.\nExclus : dépôt-vente, créateurs, sacs de caisse, chèques cadeaux, coffrets.\n\nÇa prend 1 à 2 minutes.")) return;
+  if(!confirm("🌐 Publier le catalogue sur le site ?\n\nLes articles EN STOCK (Chartres + Dreux) sont publiés. Ceux sans photo restent invisibles sur le site tant que vous n'avez pas ajouté de photo (bouton 📷 Photos du site).\nExclus : dépôt-vente, créateurs, sacs de caisse, chèques cadeaux, coffrets.\n\nÇa prend 1 à 2 minutes.")) return;
   try {
     if(typeof toast==="function") toast("Publication en cours…");
     const col = _fbDb.collection("bellejolie");
@@ -4202,14 +4203,16 @@ window.publierCatalogueSite = async () => {
       fusion.set(k, e);
     }
     const articles = [];
+    let idxPh = {}; try { const d = await col.doc("site_ph_index").get(); idxPh = d.exists ? ((d.data().value||{}).e||{}) : {}; } catch(err) {}
     for(const [k, e] of fusion) {
-      if(!e.photoDe) continue;
-      let photo = e.photoDe.p.photo || "";
-      if(!photo) { try { const d = await col.doc("photo__"+e.photoDe.b+"__"+e.photoDe.p.id).get(); photo = d.exists ? (d.data().value||"") : ""; } catch(err) {} }
-      if(!photo) continue;
-      const mini = await compresserPhotoSite(photo); if(!mini) continue;
+      let mini = "";
+      if(e.photoDe && !idxPh[cleSite(e.p)]) {
+        let photo = e.photoDe.p.photo || "";
+        if(!photo) { try { const d = await col.doc("photo__"+e.photoDe.b+"__"+e.photoDe.p.id).get(); photo = d.exists ? (d.data().value||"") : ""; } catch(err) {} }
+        if(photo) mini = await compresserPhotoSite(photo);
+      }
       const p = e.p;
-      articles.push({ id: k, nom: p.name||"", marque: p.marque||"", cat: p.category||"", prix: parseFloat(p.price)||0,
+      articles.push({ id: k, pk: cleSite(p), nom: p.name||"", marque: p.marque||"", cat: p.category||"", prix: parseFloat(p.price)||0,
         prixAvant: p.videDressing && p.prixAvantVD ? p.prixAvantVD : null, gt: !!p.grandeTaille,
         tailles: (p.tailles||[]).filter(Boolean), couleurs: (p.couleurs||[]).filter(Boolean), desc: p.description||p.descriptif||"",
         ajout: p.dateAjout||p.createdAt||"", dispo: e.boutiques, photo: mini });
@@ -4224,10 +4227,96 @@ window.publierCatalogueSite = async () => {
     const legal = (typeof infosLegalesBoutique==="function" ? infosLegalesBoutique(false) : {}) || {};
     await col.doc("site_meta").set({value: {version, maj: maint, nbMorceaux: morceaux.length, nbArticles: articles.length,
       boutiques: ADRESSES_BOUTIQUES.map(b => ({ville:b.ville, adresse:b.adresse, horaires:b.horaires})),
-      reseaux: {facebook: BOUTIQUE_FB, instagram: BOUTIQUE_IG, tiktok: BOUTIQUE_TT}, siret: legal.siret||"", siege: legal.siege||"" }, maj: maint});
-    alert("✅ Site mis à jour : "+articles.length+" article(s) en ligne.\n\n"+(fusion.size-articles.length)+" article(s) en stock sans photo ne sont pas publiés.");
+      reseaux: {facebook: BOUTIQUE_FB, instagram: BOUTIQUE_IG, tiktok: BOUTIQUE_TT}, siret: legal.siret||"", siege: legal.siege||"" }, maj: maint}, {merge: true});
+    const sansPh = articles.filter(a => !a.photo && !idxPh[a.pk]).length;
+    alert("✅ Site mis à jour : "+(articles.length-sansPh)+" article(s) visibles en ligne."+(sansPh ? "\n\n📷 "+sansPh+" article(s) en stock sans photo : ajoutez leurs photos avec le bouton « 📷 Photos du site » pour qu'ils apparaissent." : ""));
   } catch(err) { console.error(err); alert("❌ Publication impossible : "+(err.message||err)); }
 };
+
+// ─── Photos du site : envoyées directement dans le cloud, rien n'est gardé sur l'appareil ───
+// site_ph__<clé> = toutes les photos (6 max) · site_vign_<n> = vignettes groupées · site_ph_index = qui a combien de photos
+const PHS = {idx: null, sz: [], q: "", sansSeul: true, cle: null, photos: [], occupe: false};
+const PHS_MAX = 6;
+async function phsChargerIndex() {
+  const d = await _fbDb.collection("bellejolie").doc("site_ph_index").get();
+  const v = d.exists ? (d.data().value||{}) : {}; PHS.idx = v.e||{}; PHS.sz = v.sz||[];
+}
+function phsArticles() {
+  const vus = new Set();
+  return (STATE.products||[]).filter(p => !estExcluDuSite(p) && (parseFloat(p.stock)||0) > 0).filter(p => { const k = cleSite(p); if(vus.has(k)) return false; vus.add(k); return true; });
+}
+window.ouvrirPhotosSite = async () => {
+  if(STATE.vendeur?.id!=="V1" || !_fbDb) { alert("Connexion au cloud nécessaire."); return; }
+  try { await phsChargerIndex(); } catch(e) { alert("Lecture impossible : "+e.message); return; }
+  PHS.cle = null; phsRender();
+};
+function phsFermer() { const m = document.getElementById("modal-phs"); if(m) m.remove(); }
+function phsRender() {
+  let m = document.getElementById("modal-phs");
+  if(!m) { m = document.createElement("div"); m.id = "modal-phs";
+    m.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:10px";
+    document.body.appendChild(m); }
+  const boite = c => "<div style='background:#fff;border-radius:14px;max-width:620px;width:100%;max-height:92vh;overflow:auto;padding:16px'>"+c+"</div>";
+  const croix = "<button onclick='phsFermer()' style='border:0;background:none;font-size:22px;cursor:pointer'>✕</button>";
+  if(!PHS.cle) {
+    const q = PHS.q.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+    const tous = phsArticles();
+    const l = tous.filter(p => (!PHS.sansSeul || !PHS.idx[cleSite(p)]) && (!q || (String(p.name||"")+" "+(p.ref||"")+" "+(p.category||"")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").includes(q)));
+    const nbSans = tous.filter(p => !PHS.idx[cleSite(p)]).length;
+    m.innerHTML = boite("<div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>📷 Photos du site</h3>"+croix+"</div>"
+      + "<p style='font-size:12px;color:#666;margin:6px 0 10px'>Les photos partent directement sur le site (jusqu'à "+PHS_MAX+" par article), elles ne prennent pas de place sur la caisse. "+nbSans+" article(s) en stock sans photo.</p>"
+      + "<input id='phs-q' placeholder='Rechercher (nom, réf, catégorie)…' value='"+echapResa(PHS.q)+"' oninput='PHS.q=this.value;phsRender();setTimeout(()=>{const i=document.getElementById(\"phs-q\");i.focus();i.setSelectionRange(i.value.length,i.value.length)},0)' style='width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box'>"
+      + "<label style='display:flex;gap:6px;align-items:center;font-size:13px;margin:8px 0'><input type='checkbox' "+(PHS.sansSeul?"checked":"")+" onchange='PHS.sansSeul=this.checked;phsRender()'> Seulement les articles sans photo</label>"
+      + (l.slice(0,150).map(p => { const k = cleSite(p), n = (PHS.idx[k]||{}).n||0;
+          return "<div onclick=\"phsOuvrirArticle('"+k+"')\" style='display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px;border:1px solid #eee;border-radius:8px;margin-bottom:6px;cursor:pointer'><div><b>"+echapResa(p.name)+"</b><div style='font-size:11px;color:#888'>"+echapResa(p.ref||"")+" · "+echapResa(p.category||"")+" · stock "+(parseFloat(p.stock)||0)+"</div></div><span style='white-space:nowrap;font-size:13px;color:"+(n?"#2e7d32":"#c2185b")+"'>"+(n?"📷 "+n:"＋ Ajouter")+"</span></div>"; }).join("")
+        || "<p style='color:#888'>Aucun article.</p>") + (l.length>150?"<p style='font-size:12px;color:#888'>… affinez la recherche</p>":""));
+    return;
+  }
+  const p = phsArticles().find(x => cleSite(x)===PHS.cle) || {name:PHS.cle};
+  const ph = PHS.photos;
+  m.innerHTML = boite("<div style='display:flex;justify-content:space-between;align-items:center'><button onclick='PHS.cle=null;phsRender()' style='border:0;background:none;font-size:15px;cursor:pointer'>← Retour</button>"+croix+"</div>"
+    + "<h3 style='margin:6px 0 2px'>"+echapResa(p.name)+"</h3><div style='font-size:12px;color:#888;margin-bottom:10px'>"+echapResa(p.ref||"")+" · la 1re photo est celle affichée dans la liste du site</div>"
+    + "<div style='display:grid;grid-template-columns:repeat(3,1fr);gap:8px'>"
+    + ph.map((u,i) => "<div style='position:relative'><img src='"+u+"' style='width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;"+(i?"":"outline:3px solid #a8865a")+"'>"
+        + "<button onclick='phsRetirer("+i+")' style='position:absolute;top:4px;right:4px;background:#fff;border:0;border-radius:50%;width:28px;height:28px;cursor:pointer'>✕</button>"
+        + (i?"<button onclick='phsPrincipale("+i+")' style='position:absolute;bottom:4px;left:4px;right:4px;background:rgba(255,255,255,.92);border:0;border-radius:6px;font-size:11px;padding:4px;cursor:pointer'>★ Photo principale</button>":"<div style='position:absolute;bottom:4px;left:4px;background:#a8865a;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px'>Principale</div>")+"</div>").join("")
+    + (ph.length<PHS_MAX ? "<label style='display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:3/4;border:2px dashed #c9ad7f;border-radius:6px;cursor:pointer;color:#7a5f36;font-size:13px;text-align:center'>＋<br>Ajouter<input type='file' accept='image/*' multiple style='display:none' onchange='phsAjouter(this.files)'></label>" : "")
+    + "</div>" + (PHS.occupe ? "<p style='text-align:center;color:#7a5f36'>⏳ Envoi en cours…</p>" : "")
+    + "<p style='font-size:12px;color:#888;margin-top:10px'>Conseil : fond clair, lumière du jour, article porté ou sur cintre, format portrait.</p>");
+}
+window.phsOuvrirArticle = async k => {
+  PHS.cle = k; PHS.photos = []; PHS.occupe = true; phsRender();
+  try { const d = await _fbDb.collection("bellejolie").doc("site_ph__"+k).get(); PHS.photos = d.exists ? (d.data().value||[]) : []; } catch(e) { alert("Lecture impossible : "+e.message); }
+  PHS.occupe = false; phsRender();
+};
+const lireFichierDataUrl = f => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(""); r.readAsDataURL(f); });
+window.phsAjouter = async files => {
+  if(PHS.occupe) return;
+  const place = PHS_MAX - PHS.photos.length, liste = [...files].slice(0, place);
+  if(files.length > place) alert("Maximum "+PHS_MAX+" photos par article : seules les "+place+" première(s) sont ajoutées.");
+  PHS.occupe = true; phsRender();
+  for(const f of liste) { const d = await lireFichierDataUrl(f); const c = d ? await compresserPhotoSite(d, 1000, 0.74) : ""; if(c) PHS.photos.push(c); }
+  await phsEnregistrer();
+};
+window.phsRetirer = async i => { if(PHS.occupe || !confirm("Retirer cette photo du site ?")) return; PHS.photos.splice(i,1); PHS.occupe = true; phsRender(); await phsEnregistrer(); };
+window.phsPrincipale = async i => { if(PHS.occupe) return; const [x] = PHS.photos.splice(i,1); PHS.photos.unshift(x); PHS.occupe = true; phsRender(); await phsEnregistrer(); };
+async function phsEnregistrer() {
+  const col = _fbDb.collection("bellejolie"), k = PHS.cle;
+  try {
+    await phsChargerIndex();
+    await col.doc("site_ph__"+k).set({value: PHS.photos, maj: new Date().toISOString()});
+    const e = PHS.idx[k];
+    let c = e ? e.c : PHS.sz.findIndex(t => t < 750000); if(c < 0) c = PHS.sz.length;
+    const dv = await col.doc("site_vign_"+c).get(), vign = dv.exists ? (dv.data().value||{}) : {};
+    if(PHS.photos.length) { vign[k] = {t: await compresserPhotoSite(PHS.photos[0], 560, 0.72), n: PHS.photos.length}; PHS.idx[k] = {n: PHS.photos.length, c}; }
+    else { delete vign[k]; delete PHS.idx[k]; }
+    await col.doc("site_vign_"+c).set({value: vign});
+    PHS.sz[c] = JSON.stringify(vign).length;
+    await col.doc("site_ph_index").set({value: {e: PHS.idx, sz: PHS.sz}});
+    await col.doc("site_meta").set({value: {phVersion: Date.now().toString(36), nbVign: PHS.sz.length}}, {merge: true});
+  } catch(err) { console.error(err); alert("❌ Envoi impossible : "+(err.message||err)); }
+  PHS.occupe = false; phsRender();
+}
 
 // ─── Chèque cadeau (vente) ──────────────────────────────────────
 window.ouvrirVenteChequeCadeau = () => {
@@ -9938,7 +10027,7 @@ function renderStock() {
   if(STATE.vendeur.role!=="apprenti") html += '<button onclick="openProdModal(null)" class="btn-primary" style="width:auto;padding:8px 16px;">+ Nouvel article</button>';
   if(STATE.vendeur.id==="V1" || peutGererArtisans()) html += '<button onclick="creerCoffret()" class="btn-ghost" style="width:auto;padding:8px 14px;">🎁 Créer un coffret</button>';
   if(BOUTIQUES.length>1) html += '<button onclick="ouvrirStockAutreBoutique()" class="btn-ghost" style="white-space:nowrap;">🔍 Stock de l\'autre boutique</button>';
-  if(STATE.vendeur?.id==="V1") html += '<button onclick="publierCatalogueSite()" class="btn-ghost" style="white-space:nowrap;border-color:#111;color:#111;">🌐 Publier sur le site</button>';
+  if(STATE.vendeur?.id==="V1") html += '<button onclick="publierCatalogueSite()" class="btn-ghost" style="white-space:nowrap;border-color:#111;color:#111;">🌐 Publier sur le site</button><button onclick="ouvrirPhotosSite()" class="btn-ghost" style="white-space:nowrap;border-color:#a8865a;color:#7a5f36;">📷 Photos du site</button>';
   if(peutGererArtisans()) { const nSR = lignesSansRefALier().length; if(nSR) html += '<button onclick="setState({showLienSansRef:{q:\'\'}})" class="btn-ghost" style="white-space:nowrap;border-color:#ba7517;color:#854f0b;">🔗 Ventes sans réf. à relier ('+nSR+')</button>'; }
   if(BOUTIQUES.length>1) html += '<button onclick="setState({showHistoriqueTransferts:true})" class="btn-ghost" style="white-space:nowrap;">📦↔️ Transferts</button>';
   if(isV1) html += '<button onclick="STATE.stockTab=\'reception\';render()" class="btn-ghost" style="white-space:nowrap;">📦 Réception facture</button>';

@@ -6,10 +6,11 @@
 <title>Belle&amp;Jolie — Mode femme du 36 au 50 · Chartres &amp; Dreux</title>
 <meta name="description" content="Belle&Jolie, boutiques de prêt-à-porter féminin du 36 au 50 à Chartres et Dreux. Découvrez la collection, réservez en ligne et essayez en boutique.">
 <link rel="icon" href="../icons/icon-192.png">
+<meta name="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
 <style>
-  :root{--noir:#111;--gris:#6b6b6b;--gris2:#a8a8a8;--ligne:#e6e6e6;--fond:#fff;--rose:#b23a64;}
+  :root{--noir:#111;--gris:#6b6b6b;--gris2:#a8a8a8;--ligne:#e6e6e6;--fond:#fff;--rose:#8c6a3c;--or:#a8865a;--or2:#c9ad7f;--creme:#f7f1ea;--poudre:#f1dcd6;--poudre2:#d9a9a1;}
   *{box-sizing:border-box;margin:0;padding:0}
   html{-webkit-text-size-adjust:100%}
   body{font-family:'Jost',Helvetica,Arial,sans-serif;font-weight:300;color:var(--noir);background:var(--fond);font-size:14px;letter-spacing:.02em;line-height:1.5}
@@ -18,15 +19,34 @@
   img{display:block;max-width:100%}
   .u{text-transform:uppercase;letter-spacing:.14em}
   /* Bandeau */
-  .bandeau{background:var(--noir);color:#fff;text-align:center;font-size:11px;padding:8px 12px;letter-spacing:.16em;text-transform:uppercase}
+  .bandeau{background:var(--poudre);color:#6e5537;text-align:center;font-size:10.5px;padding:9px 12px;letter-spacing:.2em;text-transform:uppercase;border-bottom:1px solid #e9cfc8}
   /* En-tête */
   header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid transparent;transition:border-color .2s}
   header.ombre{border-color:var(--ligne)}
   .hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:18px 28px;gap:16px}
   .hd-g,.hd-d{display:flex;gap:26px;align-items:center;font-size:12px}
   .hd-d{justify-content:flex-end}
-  .marque{font-weight:400;font-size:26px;letter-spacing:.42em;text-transform:uppercase;white-space:nowrap;padding-left:.42em}
-  .marque small{display:block;font-size:9.5px;letter-spacing:.34em;color:var(--gris);text-align:center;margin-top:2px}
+  .marque{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:34px;letter-spacing:.16em;text-transform:uppercase;white-space:nowrap;padding-left:.16em;line-height:1;text-align:center}
+  .marque small{display:block;font-family:'Jost',sans-serif;font-size:9px;letter-spacing:.42em;color:var(--or);text-align:center;margin-top:6px}
+  .ico{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;position:relative;color:var(--noir)}
+  .ico svg{width:22px;height:22px}
+  .ico .pastille{position:absolute;top:2px;right:0;min-width:16px;height:16px;border-radius:8px;background:var(--or);color:#fff;font-size:9.5px;line-height:16px;text-align:center;padding:0 4px;letter-spacing:0;font-weight:400}
+  .ico .pastille:empty,.ico .pastille.zero{display:none}
+  .rech-l{max-width:620px;margin:0 auto 30px;display:flex;border-bottom:1px solid var(--noir)}
+  .rech-l input{flex:1;border:0;outline:0;font:inherit;font-size:18px;padding:12px 4px;background:none}
+  /* Collections (carrousel) */
+  .bande-titre{background:linear-gradient(90deg,var(--creme),var(--poudre));text-align:center;padding:22px 16px;margin-bottom:22px}
+  .bande-titre h2,.titre-s{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:clamp(30px,4vw,44px);letter-spacing:.01em;text-transform:none;line-height:1.1}
+  .bande-titre p{font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;color:var(--or);margin-top:6px}
+  .carrousel{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 3*14px)/4);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;scrollbar-width:thin}
+  .carrousel a{scroll-snap-align:start;display:block}
+  .carrousel .ph{aspect-ratio:3/4;background:#efe9e0 center/cover;transition:opacity .3s}
+  .carrousel a:hover .ph{opacity:.9}
+  .carrousel span{display:block;text-align:center;margin-top:12px;font-size:12.5px;letter-spacing:.2em;text-transform:uppercase}
+  .galerie{display:flex;flex-direction:column;gap:6px}
+  .galerie img{width:100%;aspect-ratio:3/4;object-fit:cover;background:#f4f2ef}
+  .points{display:none}
+  .filet{width:40px;height:1px;background:var(--or);margin:14px auto 0}
   .lien{position:relative;padding:2px 0;text-transform:uppercase;letter-spacing:.16em}
   .lien:after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s}
   .lien:hover:after,.lien.actif:after{transform:scaleX(1)}
@@ -47,12 +67,13 @@
   .btn{display:inline-block;border:1px solid currentColor;padding:13px 34px;font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;transition:background .2s,color .2s}
   .btn:hover{background:#fff;color:var(--noir)}
   .btn-n{background:var(--noir);color:#fff;border-color:var(--noir)}
-  .btn-n:hover{background:#fff;color:var(--noir)}
+  .btn-n:hover{background:var(--or);border-color:var(--or);color:#fff}
   .btn-n[disabled]{opacity:.35;cursor:default}
   /* Sections */
   .sect{padding:64px 28px}
   .titre{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:26px;gap:16px}
-  .titre h2{font-weight:400;font-size:13px;letter-spacing:.3em;text-transform:uppercase}
+  .titre h2{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:clamp(26px,3vw,36px);letter-spacing:.01em}
+  .titre a{border-bottom:1px solid var(--or2);padding-bottom:2px}
   .titre a{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gris)}
   /* Grille produits */
   .grille{display:grid;grid-template-columns:repeat(4,1fr);gap:28px 14px}
@@ -60,8 +81,8 @@
   .carte .img{position:relative;aspect-ratio:3/4;background:#f4f2ef;overflow:hidden}
   .carte .img img{width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
   .carte:hover .img img{transform:scale(1.04)}
-  .tag{position:absolute;left:10px;top:10px;background:#fff;font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;padding:4px 8px}
-  .tag.r{background:var(--noir);color:#fff}
+  .tag{position:absolute;left:10px;top:10px;background:var(--poudre);color:#6e5537;font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;padding:4px 8px}
+  .tag.r{background:var(--or);color:#fff}
   .carte .nom{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;margin-top:10px;line-height:1.35}
   .carte .marq{font-size:11px;color:var(--gris);letter-spacing:.06em}
   .prix{font-size:13px;margin-top:3px;font-weight:400}
@@ -75,7 +96,7 @@
   .cat span{position:absolute;left:0;right:0;bottom:22px;text-align:center;color:#fff;font-size:13px;letter-spacing:.3em;text-transform:uppercase;z-index:2;text-shadow:0 1px 12px rgba(0,0,0,.35)}
   .cat:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.35))}
   /* Bloc éditorial */
-  .edito{display:grid;grid-template-columns:1fr 1fr;min-height:460px;background:#f6f4f1}
+  .edito{display:grid;grid-template-columns:1fr 1fr;min-height:460px;background:var(--creme)}
   .edito .ph{background-size:cover;background-position:center}
   .edito .tx{display:flex;flex-direction:column;justify-content:center;padding:60px 9%}
   .edito h3{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:clamp(30px,3.6vw,50px);line-height:1.08;margin-bottom:18px}
@@ -83,7 +104,7 @@
   /* Boutiques */
   .bqs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   .bq{border:1px solid var(--ligne);padding:34px}
-  .bq h4{font-weight:400;font-size:13px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:12px}
+  .bq h4{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:24px;letter-spacing:.04em;margin-bottom:12px}.bq h4:after{content:"";display:block;width:32px;height:1px;background:var(--or);margin-top:10px}
   .bq p{color:#444;font-size:13px}
   /* Catalogue */
   .filtres{display:flex;gap:10px 22px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--ligne);border-bottom:1px solid var(--ligne);padding:12px 0;margin-bottom:28px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase}
@@ -156,7 +177,15 @@
     .edito .ph{min-height:420px}
     .fiche{gap:22px;padding:0 0 60px}.fiche .info{position:static;padding:0 20px}
     .ft{grid-template-columns:1fr 1fr}
-    .hd{padding:14px 16px}.marque{font-size:18px;letter-spacing:.32em}
+    .hd{padding:12px 12px;grid-template-columns:auto 1fr auto;gap:6px}.marque{font-size:23px;letter-spacing:.12em}.marque small{font-size:8px;margin-top:4px}
+    .hd-g{gap:6px}.hd-d{gap:4px}.hd-d .lien{display:none}
+    .carrousel{grid-auto-columns:44%}
+    .galerie{flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;scrollbar-width:none}
+    .galerie::-webkit-scrollbar{display:none}
+    .galerie img{flex:0 0 100%;scroll-snap-align:start}
+    .points{display:flex;justify-content:center;gap:6px;margin-top:10px}
+    .points i{width:6px;height:6px;border-radius:50%;background:var(--poudre2);opacity:.45}
+    .points i.on{opacity:1;background:var(--or)}
     .hd-g .lien{display:none}.burger{display:block}
     .nav{display:none}
     .sect{padding:44px 14px}
@@ -179,9 +208,9 @@
 <div class="bandeau">Mode femme du 36 au 50 · Réservez en ligne, essayez en boutique · Chartres &amp; Dreux</div>
 <header id="hd">
   <div class="hd">
-    <div class="hd-g"><button class="burger" onclick="menuMob(true)" aria-label="Menu"><i></i><i></i><i></i></button><a class="lien" href="#/c/tout">Collection</a><a class="lien" href="#/boutiques">Boutiques</a></div>
+    <div class="hd-g"><button class="burger" onclick="menuMob(true)" aria-label="Menu"><i></i><i></i><i></i></button><a class="ico" href="#/recherche" aria-label="Rechercher"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></a><a class="lien" href="#/c/tout">Collection</a><a class="lien" href="#/boutiques">Boutiques</a></div>
     <a href="#/" class="marque">Belle&amp;Jolie<small>Du 36 au 50</small></a>
-    <div class="hd-d"><a class="lien" href="#/c/tout" style="display:none" id="rech"></a><button class="lien" onclick="ouvrirSel(true)">Ma sélection (<span class="compteur" id="nbSel">0</span>)</button></div>
+    <div class="hd-d"><button class="lien" onclick="ouvrirSel(true)">Ma sélection</button><button class="ico" onclick="ouvrirSel(true)" aria-label="Ma sélection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span class="pastille" id="nbSel">0</span></button></div>
   </div>
   <nav class="nav" id="nav"></nav>
 </header>
@@ -241,6 +270,7 @@ async function charger() {
     const m = await COL.doc("site_meta").get();
     if(!m.exists) { pied(); navs(); $("app").innerHTML = '<div class="chargement">La collection arrive très bientôt.</div>' + `<section class="sect">${boutiquesHTML()}</section>`; return; }
     META = m.data().value;
+    if(!META || !META.nbMorceaux) { pied(); navs(); $("app").innerHTML = '<div class="chargement">La collection arrive très bientôt.</div>' + `<section class="sect">${boutiquesHTML()}</section>`; return; }
     const cache = await idbGet("cat");
     if(cache && cache.version === META.version) ARTICLES = cache.articles;
     else {
@@ -248,14 +278,51 @@ async function charger() {
       ARTICLES = docs.flatMap(d => d.exists ? (d.data().value||[]) : []);
       idbSet("cat", {version: META.version, articles: ARTICLES});
     }
+    await appliquerPhotos();
   } catch(e) {
     console.error(e);
     const cache = await idbGet("cat"); if(cache) ARTICLES = cache.articles;
+    const cv = await idbGet("vign"); if(cv) appliquerVign(cv.vign);
     if(!ARTICLES.length) { pied(); navs(); $("app").innerHTML = '<div class="chargement">Le site est momentanément indisponible. Merci de réessayer plus tard.</div>' + `<section class="sect">${boutiquesHTML()}</section>`; return; }
   }
   SEL = SEL.filter(s => ARTICLES.some(a => a.id===s.id));
   pied(); majCompteur(); route();
 }
+
+// Photos ajoutées depuis la caisse (onglet « Photos du site ») : vignettes groupées, galerie lue à l'ouverture d'une fiche
+let VIGN = {};
+function appliquerVign(v) {
+  VIGN = v || {};
+  ARTICLES.forEach(a => { const x = VIGN[a.pk]; if(x && x.t) { a.photo = x.t; a.nbPh = x.n||1; } });
+  ARTICLES = ARTICLES.filter(a => a.photo);
+}
+async function appliquerPhotos() {
+  let v = {};
+  if(META.phVersion && META.nbVign) {
+    const c = await idbGet("vign");
+    if(c && c.version === META.phVersion) v = c.vign;
+    else {
+      const docs = await Promise.all(Array.from({length: META.nbVign}, (_, i) => COL.doc("site_vign_"+i).get()));
+      docs.forEach(d => { if(d.exists) Object.assign(v, d.data().value||{}); });
+      idbSet("vign", {version: META.phVersion, vign: v});
+    }
+  }
+  appliquerVign(v);
+}
+const GAL = {};
+async function chargerGalerie(a) {
+  if(!a.pk || !a.nbPh || GAL[a.pk]) return;
+  const ck = "gal_"+a.pk, c = await idbGet(ck);
+  if(c && c.version === META.phVersion) GAL[a.pk] = c.ph;
+  else { try { const d = await COL.doc("site_ph__"+a.pk).get(); GAL[a.pk] = d.exists ? (d.data().value||[]) : []; idbSet(ck, {version: META.phVersion, ph: GAL[a.pk]}); } catch(e) { GAL[a.pk] = []; } }
+  if(location.hash === "#/p/"+enc(a.id) || decodeURIComponent(location.hash) === "#/p/"+a.id) renderProduit(a);
+}
+function galerieHTML(a) {
+  const ph = (GAL[a.pk] && GAL[a.pk].length) ? GAL[a.pk] : [a.photo];
+  return `<div><div class="galerie" id="gal" onscroll="pointsGal(this)">${ph.map((p,i)=>`<img src="${p}" alt="${esc(a.nom)}${i?" — vue "+(i+1):""}"${i?' loading="lazy"':""}>`).join("")}</div>`
+    + (ph.length>1 ? `<div class="points">${ph.map((_,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>` : "") + `</div>`;
+}
+window.pointsGal = el => { const i = Math.round(el.scrollLeft / el.clientWidth); el.parentNode.querySelectorAll(".points i").forEach((p,j)=>p.classList.toggle("on", j===i)); };
 
 // ── Navigation ──
 const ORDRE_CATS = ["Robes","Hauts","Pulls & Gilets","Pantalons","Jupes","Ensembles","Combinaisons","Vestes","Manteaux","Shorts","Chaussures","Accessoires","Bijoux","Foulards","Chaussettes","Beauté","Décoration"];
@@ -283,6 +350,7 @@ function route() {
   if(p==="c") pageCatalogue(a||"tout");
   else if(p==="p") pageProduit(a);
   else if(p==="boutiques") pageBoutiques();
+  else if(p==="recherche") pageRecherche();
   else if(p==="reservation") pageTexte("reservation");
   else if(p==="mentions") pageTexte("mentions");
   else if(p==="confidentialite") pageTexte("confidentialite");
@@ -302,7 +370,7 @@ function carte(a) {
 // ── Accueil ──
 function pageAccueil() {
   const nouv = ARTICLES.slice(0, 8), h1 = ARTICLES[0], h2 = ARTICLES[1] || ARTICLES[0];
-  const cats = catsPresentes().slice(0, 6).map(c => ({c, a: ARTICLES.find(x=>x.cat===c)}));
+  const cats = catsPresentes().map(c => ({c, a: ARTICLES.find(x=>x.cat===c)}));
   const ed = ARTICLES[2] || h1;
   $("app").innerHTML = `
     <section class="heros"><div class="heros-img"><div style="background-image:url('${h1?h1.photo:""}')"></div><div style="background-image:url('${h2?h2.photo:""}')"></div></div>
@@ -312,13 +380,20 @@ function pageAccueil() {
       <div class="tx"><div class="u" style="font-size:11px;color:var(--gris);margin-bottom:16px">Réservez en ligne</div><h3>Choisissez ici,<br>essayez en boutique.</h3>
       <p>Ajoutez vos coups de cœur à votre sélection et réservez-les gratuitement. Nous les mettons de côté pendant 48 h dans la boutique de votre choix : vous essayez, et vous ne payez que ce que vous gardez.</p>
       <div><a class="btn btn-n" href="#/reservation">Comment ça marche</a></div></div></section>
-    <section class="sect"><div class="titre"><h2>Les catégories</h2><a href="#/c/tout">Toute la collection</a></div>
-      <div class="cats">${cats.map(x=>`<a class="cat" href="#/c/${enc(x.c)}"><div style="background-image:url('${x.a?x.a.photo:""}')"></div><span>${esc(x.c)}</span></a>`).join("")}</div></section>
+    <section class="sect"><div class="bande-titre"><h2>Nos collections</h2><p>Du 36 au 50</p></div>
+      <div class="carrousel">${cats.map(x=>`<a href="#/c/${enc(x.c)}"><div class="ph" style="background-image:url('${x.a?x.a.photo:""}')"></div><span>${esc(x.c)}</span></a>`).join("")}</div></section>
     <section class="sect" style="padding-top:20px">${boutiquesHTML()}</section>`;
 }
 function boutiquesHTML() {
   const bq = bqs();
   return `<div class="titre"><h2>Nos boutiques</h2></div><div class="bqs">${bq.map(b=>`<div class="bq"><h4>Belle&amp;Jolie ${esc(b.ville)}</h4><p>${esc(b.adresse)}</p><p style="margin-top:10px;color:var(--gris)">${esc(b.horaires).replace(/\|/g,"<br>")}</p><p style="margin-top:16px"><a class="lien" style="font-size:11px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${enc("Belle&Jolie "+b.adresse)}">Itinéraire</a></p></div>`).join("")}</div>`;
+}
+function pageRecherche() {
+  $("app").innerHTML = `<section class="sect"><div class="rech-l"><input id="q" type="search" placeholder="Rechercher un article, une couleur, une catégorie…" autocomplete="off"></div><div class="grille" id="resR"></div></section>`;
+  const norm = t => String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const maj = () => { const q = norm($("q").value).trim(); const l = q ? ARTICLES.filter(a => norm([a.nom,a.cat,a.marque,(a.couleurs||[]).join(" ")].join(" ")).includes(q)) : [];
+    $("resR").innerHTML = q ? (l.length ? l.map(carte).join("") : '<p style="grid-column:1/-1;text-align:center;color:var(--gris)">Aucun article trouvé.</p>') : ""; };
+  $("q").addEventListener("input", maj); setTimeout(()=>$("q").focus(), 50);
 }
 function pageBoutiques() { $("app").innerHTML = `<section class="sect">${boutiquesHTML()}</section>`; }
 
@@ -366,7 +441,9 @@ function renderProduit(a) {
   const btns = (liste, k) => liste.map(x => { const dispo = enStock(a, k==="t"?x:CHOIX.t, k==="c"?x:CHOIX.c).length>0;
     return `<button class="opt${CHOIX[k]===x?" on":""}${dispo?"":" off"}" ${dispo?`onclick="CHOIX.${k}=CHOIX.${k}==='${esc(x)}'?'':'${esc(x)}';renderProduit(ARTICLES.find(z=>z.id==='${esc(a.id)}'))"`:"disabled"}>${esc(x)}</button>`; }).join("");
   const similaires = ARTICLES.filter(x => x.cat===a.cat && x.id!==a.id).slice(0,4);
-  $("app").innerHTML = `<div class="fiche"><div class="img"><img src="${a.photo}" alt="${esc(a.nom)}"></div>
+  chargerGalerie(a);
+  const gx = $("gal") ? $("gal").scrollLeft : 0;
+  $("app").innerHTML = `<div class="fiche">${galerieHTML(a)}
     <div class="info"><a class="retour" href="#/c/${enc(a.cat||"tout")}">← ${esc(a.cat||"Collection")}</a>
       <h1>${esc(a.nom)}</h1>${a.marque?`<div class="marq" style="color:var(--gris);margin-top:4px">${esc(a.marque)}</div>`:""}
       ${prixHTML(a)}
@@ -378,10 +455,11 @@ function renderProduit(a) {
       <div class="note">Réservation gratuite et sans engagement. Nous mettons l'article de côté 48 h dans la boutique choisie : vous l'essayez et vous réglez sur place.</div>
     </div></div>
     ${similaires.length?`<section class="sect" style="padding-top:0"><div class="titre"><h2>Vous aimerez aussi</h2></div><div class="grille">${similaires.map(carte).join("")}</div></section>`:""}`;
+  if(gx && $("gal")) { $("gal").scrollLeft = gx; pointsGal($("gal")); }
 }
 
 // ── Sélection & réservation ──
-function majCompteur() { $("nbSel").textContent = SEL.length; try { localStorage.setItem("bj_site_sel", JSON.stringify(SEL)); } catch(e) {} }
+function majCompteur() { $("nbSel").textContent = SEL.length; $("nbSel").classList.toggle("zero", !SEL.length); try { localStorage.setItem("bj_site_sel", JSON.stringify(SEL)); } catch(e) {} }
 window.ajouterSel = id => {
   if(SEL.some(s => s.id===id && s.t===CHOIX.t && s.c===CHOIX.c)) { toast("Déjà dans votre sélection"); return; }
   if(SEL.length >= 8) { toast("8 articles maximum par réservation"); return; }
