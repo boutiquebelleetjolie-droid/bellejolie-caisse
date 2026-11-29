@@ -263,7 +263,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
-if((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone) { location.replace("../"); }
+window.DANS_APPLI = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
+if(DANS_APPLI && !/apercu/.test(location.search)) { location.replace("../"); }
+if(DANS_APPLI) document.addEventListener("DOMContentLoaded", () => { const d = document.createElement("a"); d.href = "../"; d.textContent = "Aperçu du site dans l'application · ↩ Retour à la caisse"; d.style.cssText = "display:block;background:#141414;color:#fff;text-align:center;padding:10px;font-size:12px;letter-spacing:.06em"; document.body.prepend(d); });
 </script>
 <script>
 "use strict";
