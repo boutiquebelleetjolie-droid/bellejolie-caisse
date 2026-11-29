@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "28/11 · v299 (vide dressing : Elodie et Sabrina)";
+const APP_VERSION = "29/11 · v300 (bon flyer -5 € des 30 €)";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -5844,8 +5844,11 @@ function renderCaisse() {
         <!-- Bouton rapide réseaux sociaux -->
         <button onclick="appliquerRemiseReseaux()"
           style="width:100%;padding:8px;margin-bottom:8px;background:#fbeaf0;color:#993556;border:1px solid #f0c0cc;border-radius:8px;cursor:pointer;font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;">
-          📱 -5€ Réseaux sociaux ${STATE.remVal==="5"&&STATE.remType==="eur"?'<span style="color:#3b6d11;">✅ Appliqué</span>':''}
+          📱 -5€ Réseaux sociaux ${STATE.remVal==="5"&&STATE.remType==="eur"&&!STATE._bonFlyerEnCours?'<span style="color:#3b6d11;">✅ Appliqué</span>':''}
         </button>
+        ${bonFlyerActif() ? `<button onclick="appliquerBonFlyer()" style="width:100%;padding:8px;margin-bottom:8px;background:#e8f4ea;color:#2e6b34;border:1px solid #b9dcbf;border-radius:8px;cursor:pointer;font-size:12px;font-weight:500;">
+          🎟️ Bon flyer −5 € (dès 30 €) ${STATE._bonFlyerEnCours?'<span style="color:#3b6d11;">✅ Appliqué</span>':''}
+        </button>` : ""}
         ${STATE.vendeur.role==="stagiaire" ? `<div style="font-size:11px;color:#888;">Pour toute autre remise, demande à une vendeuse.</div>` : `<div style="display:flex;gap:6px;">
           <select onchange="setState({remType:this.value})" style="width:65px;">
             <option value="pct" ${STATE.remType==="pct"?"selected":""}>%</option>
@@ -6275,6 +6278,24 @@ window.rembourserEspeces = () => {
   render();
 };
 
+// v300 : bon flyer « 5 € offerts dès 30 € d'achat », valable jusqu'au 5 janvier 2027 (Dreux et Chartres)
+const BON_FLYER = { fin: new Date(2027,0,5,23,59,59), seuil: 30, montant: 5 };
+function bonFlyerActif() { return new Date() <= BON_FLYER.fin; }
+function montantEligibleFlyer() {
+  return (STATE.panier||[]).filter(l => !l.retour && !l.avoirId && !estLigneDepot(l) && !estLigneCadeauOuService(l) && !estVideDressingMagasin(l) && !estArticleSac(l) && !estProduitArtisan(l) && !estProduitArtisan((STATE.products||[]).find(p=>p.id===(l.prodIdOriginal||l.id))) && l.ref!=="RETOUCHE-CAISSE")
+    .reduce((t,l) => t + (parseFloat(l.price)||0)*(l.qty||1), 0);
+}
+window.appliquerBonFlyer = () => {
+  if(STATE._bonFlyerEnCours) { STATE._bonFlyerEnCours = false; setState({remVal:"", remType:"eur", remGlobalMotif:""}); return; }
+  if(!bonFlyerActif()) { alert("Le bon flyer n'est plus valable (fin le 5 janvier 2027)."); return; }
+  if(bfEnCours()) { alert("Le bon flyer n'est pas cumulable avec le Black Friday."); return; }
+  if(STATE._remiseReseauxEnCours || (STATE.remVal && parseFloat(STATE.remVal)>0)) { alert("Le bon flyer n'est pas cumulable avec une autre remise sur le panier."); return; }
+  const m = montantEligibleFlyer();
+  if(m < BON_FLYER.seuil) { alert("⚠️ Le bon flyer s'applique dès "+BON_FLYER.seuil+" € d'achat, hors créateurs, dépôt-vente, vide dressing et chèques cadeaux.\n\nPanier concerné : "+eur(m)+" (il manque "+eur(BON_FLYER.seuil-m)+")."); return; }
+  if(!confirm("🎟️ Appliquer le bon flyer : −5 € ?\n\nRécupère le flyer de la cliente.")) return;
+  STATE._bonFlyerEnCours = true;
+  setState({remVal:String(BON_FLYER.montant), remType:"eur", remGlobalMotif:"Bon flyer −5 €"});
+};
 window.appliquerRemiseReseaux = () => {
   if(STATE.remVal==="5"&&STATE.remType==="eur") {
     setState({remVal:"",remType:"eur"});
@@ -6287,6 +6308,7 @@ window.appliquerRemiseReseaux = () => {
       STATE._remiseReseauxAccordeeEnCours = false;
     }
   } else {
+    if(STATE._bonFlyerEnCours) { alert("La remise réseaux sociaux n'est pas cumulable avec le bon flyer."); return; }
     if(bfEnCours()) { alert("Pas de remise réseaux sociaux pendant le Black Friday (non cumulable). La cliente pourra en profiter après le 30 novembre."); return; }
     if(STATE.client?.remiseReseauxAccordee) {
       alert("⚠️ Cette cliente a déjà bénéficié de la remise réseaux sociaux (-5€) précédemment. Elle ne peut être accordée qu'une seule fois par cliente.");
@@ -6825,6 +6847,7 @@ function labelTypeAvoir(typeAvoir, source) {
 }
 // Libellé de la remise globale appliquée (réseaux sociaux, motif saisi par la vendeuse, ou générique)
 function labelRemiseGlobale(v) {
+  if(v?.bonFlyer) return "🎟️ Bon flyer −5 €";
   if(v?.remiseReseaux) return "📱 -5€ Réseaux sociaux";
   if(v?.remiseMotif) return "🏷️ Remise (" + v.remiseMotif + ")";
   return "🏷️ Remise globale";
@@ -8065,8 +8088,9 @@ window.validerPaiement = () => {
     reliquatAvoir: STATE._reliquatInfo||null,
     avoirsPayes: STATE.panier.filter(x=>x.avoirId).map(x=>({avoirId:x.avoirId, montant:x.price})),
     remiseReseaux: STATE._remiseReseauxEnCours||false,
+    bonFlyer: !!(STATE._bonFlyerEnCours && String(STATE.remVal)==="5" && STATE.remType==="eur"),
   };
-  STATE._remiseReseauxEnCours = false;
+  STATE._remiseReseauxEnCours = false; STATE._bonFlyerEnCours = false;
   STATE._reliquatInfo = null;
 
   STATE.ventes=[...STATE.ventes, vente];
@@ -12698,6 +12722,11 @@ function renderBilanDepotDeuxModal() {
 }
 function renderCompteurTickets() {
   if(STATE.vendeur.id!=="V1") return "";
+  const flyers = (STATE.ventes||[]).filter(v => v.bonFlyer && !v.annulee && !v.test);
+  const blocFlyer = flyers.length ? `<div style="background:#e8f4ea;border-radius:10px;padding:10px 14px;margin:10px 0;font-size:13px;color:#2e6b34;">🎟️ <strong>Bons flyer utilisés : ${flyers.length}</strong> · CA des tickets concernés : <strong>${eur(flyers.reduce((t,v)=>t+(v.total||0),0))}</strong> · panier moyen ${eur(flyers.reduce((t,v)=>t+(v.total||0),0)/flyers.length)} <span style="color:#888;">(cette boutique, jusqu'au 5 janvier 2027)</span></div>` : "";
+  return blocFlyer + renderCompteurTicketsBase();
+}
+function renderCompteurTicketsBase() {
   const now = new Date();
   const oS = STATE.statOffsetSem||0, oM = STATE.statOffsetMois||0, oA = STATE.statOffsetAnnee||0;
   const lun = new Date(now); lun.setHours(0,0,0,0); lun.setDate(lun.getDate()-((lun.getDay()+6)%7)+oS*7);
