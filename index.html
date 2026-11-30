@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v313";
+const APP_VERSION = "v314";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -4596,7 +4596,9 @@ window.basculerBoutique = () => {
     return;
   }
   if((STATE.panier||[]).length && !confirm("Un ticket est en cours ici. Il restera en attente dans cette boutique.\n\nPasser sur "+autre.nom+" ?")) return;
-  try { localStorage.setItem("bj_boutique_id", autre.id); localStorage.setItem("bj_bascule_gerante", "1"); } catch{}
+  try { localStorage.setItem("bj_boutique_id", autre.id); localStorage.setItem("bj_bascule_gerante", "1");
+    // v314 : on arrive sur l'autre boutique avec la MÊME vendeuse (avant : la dernière connectée là-bas, souvent Élodie)
+    localStorage.setItem(cleFirestorePour(autre.id, "bj_vendeur"), JSON.stringify(STATE.vendeur||null)); } catch{}
   const u = new URL(window.location.href);
   if(u.searchParams.has("boutique")) { u.searchParams.set("boutique", autre.id); window.location.href = u.toString(); }
   else window.location.reload();
