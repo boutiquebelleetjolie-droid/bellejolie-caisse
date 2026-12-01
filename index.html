@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v316";
+const APP_VERSION = "v317";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -14515,8 +14515,14 @@ window.imprimerOctobreRose = (annee) => {
 };
 
 // ── Bilan des produits d'artisans (dépôt avec commission) : jour / semaine / mois ──
+// En début de mois (jusqu'au 15), le bilan artisans s'ouvre sur le mois précédent : celui à facturer
+function refArtisansDefaut() {
+  const d = new Date();
+  if((STATE.artPeriode||"mois")==="mois" && d.getDate()<=15) return dateLocaleStr(new Date(d.getFullYear(), d.getMonth()-1, 15));
+  return dateLocaleStr(d);
+}
 function periodeArtisans() {
-  const ref = new Date((STATE.artRef||dateLocaleStr())+"T12:00:00");
+  const ref = new Date((STATE.artRef||refArtisansDefaut())+"T12:00:00");
   const per = STATE.artPeriode||"mois";
   let debut, fin, libelle;
   if(per==="jour") { debut = new Date(ref); fin = new Date(ref); libelle = ref.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}); }
@@ -14527,7 +14533,7 @@ function periodeArtisans() {
   return {debut: dateLocaleStr(debut), fin: dateLocaleStr(fin), libelle, per};
 }
 window.decalerPeriodeArtisans = (sens) => {
-  const ref = new Date((STATE.artRef||dateLocaleStr())+"T12:00:00");
+  const ref = new Date((STATE.artRef||refArtisansDefaut())+"T12:00:00");
   const per = STATE.artPeriode||"mois";
   if(per==="jour") ref.setDate(ref.getDate()+sens); else if(per==="semaine") ref.setDate(ref.getDate()+7*sens); else ref.setMonth(ref.getMonth()+sens, 1);
   STATE.artRef = dateLocaleStr(ref); render();
@@ -14536,7 +14542,10 @@ function ventesArtisans(debut, fin) {
   const prodMap = {}; (STATE.products||[]).forEach(p=>prodMap[p.id]=p);
   const ids = idsVentesValides();
   const lignes = [];
-  (STATE.ventes||[]).forEach(v => {
+  // v317 : ventes des DEUX boutiques (un seul relevé / une seule facture par artisan et par mois)
+  const vus = new Set((STATE.ventes||[]).map(v=>v.id));
+  const toutes = [...(STATE.ventes||[]), ...((typeof VENTES_AUTRES!=="undefined"?VENTES_AUTRES:[])||[]).filter(v => v && !vus.has(v.id))];
+  toutes.forEach(v => {
     if(!venteCompteArtisan(v)) return;
     const d = dateLocaleStr(new Date(v.date)); if(d<debut || d>fin) return;
     const tx = STATE.commissionArtisan ?? 20;
@@ -14609,7 +14618,7 @@ window.imprimerFactureCommission = (artisan) => {
   const iaChk = infosArtisan(artisan);
   if((!iaChk.adresse || !iaChk.siret) && confirm("Il manque "+(!iaChk.adresse?"l'adresse":"le SIRET")+" de "+artisan+" sur la facture.\n\nLes compléter maintenant ?")) { editerInfosArtisan(artisan); }
   const lignes = ventesArtisans(debut, fin).filter(l=>l.artisan===artisan && dateLocaleStr(new Date(l.date))>=ARTISANS_MANDAT_DEPUIS);
-  if(!lignes.length) { alert("Aucune vente en mandat (à partir du "+new Date(ARTISANS_MANDAT_DEPUIS+"T12:00:00").toLocaleDateString("fr-FR")+") pour "+artisan+" sur cette période."); return; }
+  if(!lignes.length) { alert("Aucune vente de "+artisan+" en "+libelle+" (Chartres + Dreux).\n\nVérifiez le mois affiché en haut du bilan artisans : changez de mois avec les flèches ◀ ▶."); return; }
   const ca = Math.round(lignes.reduce((s,l)=>s+l.montant,0)*100)/100;
   const comTTC = Math.round(lignes.reduce((s,l)=>s+(l.com||0),0)*100)/100;
   const comHT = Math.round(comTTC/1.2*100)/100, tva = Math.round((comTTC-comHT)*100)/100;
