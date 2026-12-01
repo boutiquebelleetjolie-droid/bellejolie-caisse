@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v315";
+const APP_VERSION = "v316";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -14585,7 +14585,7 @@ function infosLegalesBoutique(demander) {
 }
 // v315 : coordonnées de chaque artisan (reprises sur la facture de commission)
 const ARTISANS_INFOS_DEFAUT = {
-  "saby love couture": {raison:"Sabrina Deghaye EI — Saby Love Couture", adresse:"8 rue du 17 Août 1944, 28700 Denonville", siret:"", email:"sabylovecouture@gmail.com", tel:"06 27 53 57 24"},
+  "saby love couture": {raison:"Sabrina Deghaye EI — Saby Love Couture", adresse:"8 rue du 17 Août 1944, 28700 Denonville", siret:"92059589900013", email:"sabylovecouture@gmail.com", tel:"06 27 53 57 24"},
 };
 function infosArtisan(n) {
   const k = normStr(n||"").trim();
