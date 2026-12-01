@@ -111,14 +111,14 @@ const BOUTIQUE_CONFIG = {
   siret:    "",
   // Données "globales" partagées entre boutiques (clients, avoirs, fidélité)
   // Données "locales" propres à cette boutique (ventes, stock, Z de caisse, réservations)
-  DONNEES_GLOBALES: ["bj_clients","bj_avoirs","bj_promotions","bj_transferts","bj_clients_suppr","bj_avoirs_suppr","bj_vendeurs","bj_ejs_service","bj_ejs_template","bj_ejs_key","bj_lien_avis_google","bj_commission_artisan","bj_journal_emails","bj_quota_emails","bj_couturiere"],
+  DONNEES_GLOBALES: ["bj_clients","bj_avoirs","bj_promotions","bj_transferts","bj_clients_suppr","bj_avoirs_suppr","bj_vendeurs","bj_ejs_service","bj_ejs_template","bj_ejs_key","bj_lien_avis_google","bj_commission_artisan","bj_journal_emails","bj_quota_emails","bj_couturiere","bj_artisans_infos"],
   DONNEES_LOCALES:  ["bj_products","bj_ventes","bj_caisse_jour","bj_reservations","bj_annul_lignes","bj_attente","bj_depots_vente","bj_depots_banque","bj_solde_depot_reporte","bj_mouvements_defectueux","bj_ouvertures","bj_registre_personnel","bj_sorties_especes"],
 };
 
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v314";
+const APP_VERSION = "v315";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -1314,6 +1314,7 @@ const CLES_SYNC_TEMPS_REEL = {
   bj_clients_suppr: "clientsSuppr",
   bj_avoirs_suppr: "avoirsSuppr",
   bj_commission_artisan: "commissionArtisan",
+  bj_artisans_infos: "artisansInfos",
   bj_releve_tpe: "releveTPE",
   bj_journal_emails: "journalEmails",
   bj_couturiere: "couturiere",
@@ -2141,6 +2142,7 @@ let STATE = {
   clientsSuppr: ls("bj_clients_suppr", []),
   avoirsSuppr: ls("bj_avoirs_suppr", []),
   commissionArtisan: ls("bj_commission_artisan", 20),
+  artisansInfos: ls("bj_artisans_infos", {}),
   sortiesEspeces: ls("bj_sorties_especes", []),
   couturiere: ls("bj_couturiere", {nom:"", email:"", mode:"pct", valeur:100, payes:{}}),
   releveTPE: ls("bj_releve_tpe", {}),
@@ -14581,9 +14583,31 @@ function infosLegalesBoutique(demander) {
   }
   return inf;
 }
+// v315 : coordonnées de chaque artisan (reprises sur la facture de commission)
+const ARTISANS_INFOS_DEFAUT = {
+  "saby love couture": {raison:"Sabrina Deghaye EI — Saby Love Couture", adresse:"8 rue du 17 Août 1944, 28700 Denonville", siret:"", email:"sabylovecouture@gmail.com", tel:"06 27 53 57 24"},
+};
+function infosArtisan(n) {
+  const k = normStr(n||"").trim();
+  const st = (STATE.artisansInfos||{})[k];
+  return st || ARTISANS_INFOS_DEFAUT[k] || {};
+}
+window.editerInfosArtisan = (n) => {
+  const k = normStr(n||"").trim(), cur = infosArtisan(n);
+  const raison = prompt("Nom légal de l'artisan (ex. Prénom Nom EI — Nom commercial) :", cur.raison || n); if(raison===null) return;
+  const adresse = prompt("Adresse complète :", cur.adresse||""); if(adresse===null) return;
+  const siret = prompt("SIRET (14 chiffres) :", cur.siret||""); if(siret===null) return;
+  const email = prompt("E-mail :", cur.email||""); if(email===null) return;
+  const tel = prompt("Téléphone :", cur.tel||""); if(tel===null) return;
+  const infos = {...(STATE.artisansInfos||{}), [k]: {raison: raison.trim(), adresse: adresse.trim(), siret: siret.replace(/\s/g,""), email: email.trim(), tel: tel.trim(), majLe: new Date().toISOString()}};
+  setState({artisansInfos: infos}); lsSet("bj_artisans_infos", infos);
+  alert("✅ Coordonnées de "+n+" enregistrées : elles figureront sur ses factures.");
+};
 window.imprimerFactureCommission = (artisan) => {
   const {debut, fin, libelle} = periodeArtisans();
   const inf = infosLegalesBoutique(true); if(!inf) return;
+  const iaChk = infosArtisan(artisan);
+  if((!iaChk.adresse || !iaChk.siret) && confirm("Il manque "+(!iaChk.adresse?"l'adresse":"le SIRET")+" de "+artisan+" sur la facture.\n\nLes compléter maintenant ?")) { editerInfosArtisan(artisan); }
   const lignes = ventesArtisans(debut, fin).filter(l=>l.artisan===artisan && dateLocaleStr(new Date(l.date))>=ARTISANS_MANDAT_DEPUIS);
   if(!lignes.length) { alert("Aucune vente en mandat (à partir du "+new Date(ARTISANS_MANDAT_DEPUIS+"T12:00:00").toLocaleDateString("fr-FR")+") pour "+artisan+" sur cette période."); return; }
   const ca = Math.round(lignes.reduce((s,l)=>s+l.montant,0)*100)/100;
@@ -14598,7 +14622,7 @@ window.imprimerFactureCommission = (artisan) => {
     .small{font-size:11px;color:#666}</style></head><body>
     <h1>FACTURE DE COMMISSION</h1><div>N° <strong>${num}</strong> · Date : ${new Date(fin+"T12:00:00").toLocaleDateString("fr-FR")}</div>
     <div class="flex"><div class="box"><strong>Belle&amp;Jolie</strong> — SASU<br>${inf.siege||""}<br>SIRET : ${inf.siret||"—"}<br>TVA : ${inf.tva||"—"}<br>boutiquebelleetjolie@gmail.com</div>
-      <div class="box"><strong>${artisan}</strong><br>Adresse : ____________________<br>SIRET : ____________________</div></div>
+      <div class="box">${(()=>{ const ia = infosArtisan(artisan); return `<strong>${(ia.raison||artisan).replace(/&/g,"&amp;")}</strong>${ia.raison&&ia.raison!==artisan?"":""}<br>${ia.adresse?ia.adresse.replace(/&/g,"&amp;"):"Adresse : ____________________"}<br>SIRET : ${ia.siret||"____________________"}${ia.email?"<br>"+ia.email:""}`; })()}</div></div>
     <p>Commission sur les ventes réalisées <strong>au nom et pour le compte de ${artisan}</strong> (mandat de vente) — période : ${libelle}.</p>
     <table><tr><th>Désignation</th><th class="r">Montant</th></tr>
       <tr><td>Ventes encaissées pour le compte de l'artisan (${lignes.reduce((s,l)=>s+l.qty,0)} article(s), pour mémoire)</td><td class="r">${eur(ca)}</td></tr>
@@ -14651,7 +14675,7 @@ function renderBilanArtisans() {
       <tbody>${artisans.map(([n,a])=>`<tr style="border-bottom:0.5px solid #f0ebee;">
         <td style="padding:6px;font-weight:500;cursor:pointer;" onclick="STATE._artOuvert=STATE._artOuvert===this.dataset.a?null:this.dataset.a;render()" data-a="${n.replace(/"/g,"&quot;")}">${STATE._artOuvert===n?"▼":"▶"} ${n}</td><td style="padding:6px;text-align:right;">${a.qty}</td><td style="padding:6px;text-align:right;">${eur(a.ca)}</td>
         <td style="padding:6px;text-align:right;color:#3b6d11;">${eur(a.com||0)}</td><td style="padding:6px;text-align:right;color:#993556;font-weight:600;">${eur(a.ca-(a.com||0))}</td>
-        <td style="padding:6px;text-align:right;white-space:nowrap;">${per==="mois"?`<button onclick="imprimerFactureCommission(this.dataset.a)" data-a="${n.replace(/"/g,"&quot;")}" title="Facture de ta commission (mandat)" style="background:none;border:1px solid #b9dca0;color:#3b6d11;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;margin-right:4px;">🧾 Facture</button>`:""}<button onclick="imprimerReleveArtisan(this.dataset.a)" data-a="${n.replace(/"/g,"&quot;")}" style="background:none;border:1px solid #d9c2ee;color:#6a3d9a;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;">🖨️ Relevé</button></td></tr>
+        <td style="padding:6px;text-align:right;white-space:nowrap;">${per==="mois"?`<button onclick="imprimerFactureCommission(this.dataset.a)" data-a="${n.replace(/"/g,"&quot;")}" title="Facture de ta commission (mandat)" style="background:none;border:1px solid #b9dca0;color:#3b6d11;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;margin-right:4px;">🧾 Facture</button>`:""}<button onclick="imprimerReleveArtisan(this.dataset.a)" data-a="${n.replace(/"/g,"&quot;")}" style="background:none;border:1px solid #d9c2ee;color:#6a3d9a;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;">🖨️ Relevé</button><button onclick="editerInfosArtisan(this.dataset.a)" data-a="${n.replace(/"/g,"&quot;")}" title="Adresse, SIRET, e-mail de l'artisan (pour les factures)" style="background:none;border:1px solid #ddd;color:#555;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;margin-left:4px;">${infosArtisan(n).siret?"📇":"📇 ⚠️"}</button></td></tr>
         ${STATE._artOuvert===n?`<tr><td colspan="6" style="padding:4px 6px 10px 22px;background:#faf6fd;">
           ${articlesDe(n).length?articlesDe(n).map(p=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-bottom:0.5px dashed #e6d8f2;">
             <span>${p.name} · ${eur(p.price||0)}</span><span style="color:#666;white-space:nowrap;">stock ${p.stock||0} · <strong style="color:#6a3d9a;">${vendusParArticle[p.name]||0} vendu${(vendusParArticle[p.name]||0)>1?"s":""}</strong></span></div>`).join(""):`<div style="font-size:12px;color:#aaa;">Aucun article en stock pour cet artisan.</div>`}
