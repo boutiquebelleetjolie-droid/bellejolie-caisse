@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v317";
+const APP_VERSION = "v318";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -12708,6 +12708,50 @@ function renderClientDetail() {
 }
 
 // ─── HISTORIQUE VENTES ─────────────────────────────────────────
+// v318 : liste de tous les avoirs émis (recherche, statut, solde)
+let _avL = {q:"", f:"actifs"};
+window.ouvrirListeAvoirs = () => { _avL = {q:"", f:"actifs"}; renderListeAvoirs(); };
+function nomClientAvoir(a) {
+  const c = (a.clientId && (STATE.clients||[]).find(x=>x.id===a.clientId)) || a.client || null;
+  return c ? ((c.prenom||"")+" "+(c.nom||"")).trim() : "Sans client";
+}
+function statutAvoirTxt(a) {
+  if(a.utilise || !(parseFloat(a.solde)>0)) return ["Utilisé", "#888"];
+  if(a.date && new Date(a.date) > new Date()) return ["À venir", "#185fa5"];
+  const st = statutExpirationAvoir(a);
+  if(st.bloque) return ["Expiré", "#c62828"];
+  if(st.joursDepasse > 0) return ["Expiré (récupérable)", "#e65100"];
+  return ["Actif", "#2e7d32"];
+}
+function renderListeAvoirs() {
+  let m = document.getElementById("modal-liste-avoirs");
+  if(!m) { m = document.createElement("div"); m.id = "modal-liste-avoirs";
+    m.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:10px";
+    m.onclick = e => { if(e.target===m) m.remove(); }; document.body.appendChild(m); }
+  const q = normStr(_avL.q).trim();
+  let l = (STATE.avoirs||[]).slice().sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+  l = l.filter(a => { const s = statutAvoirTxt(a)[0];
+    if(_avL.f==="actifs") return s==="Actif" || s==="À venir" || s==="Expiré (récupérable)";
+    if(_avL.f==="utilises") return s==="Utilisé";
+    if(_avL.f==="expires") return s.startsWith("Expiré");
+    return true; });
+  if(q) l = l.filter(a => normStr(nomClientAvoir(a)+" "+(a.code||"")+" "+(a.id||"")+" "+labelTypeAvoir(a.typeAvoir,a.source)).includes(q));
+  const totSolde = l.filter(a=>statutAvoirTxt(a)[0]!=="Utilisé").reduce((t,a)=>t+(parseFloat(a.solde)||0),0);
+  const sel = (v,t) => "<option value='"+v+"'"+(_avL.f===v?" selected":"")+">"+t+"</option>";
+  m.innerHTML = "<div style='background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:90vh;overflow:auto;padding:16px'>"
+    + "<div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>🎫 Avoirs émis</h3><button onclick=\"document.getElementById('modal-liste-avoirs').remove()\" style='border:0;background:none;font-size:22px;cursor:pointer'>✕</button></div>"
+    + "<div style='display:flex;gap:6px;margin:10px 0'><input id='av-q' value='"+echapResa(_avL.q)+"' oninput='_avL.q=this.value;renderListeAvoirs();setTimeout(()=>{const i=document.getElementById(\"av-q\");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},0)' placeholder='Cliente, n° d’avoir, type…' style='flex:1;padding:9px;border:1px solid #ccc;border-radius:8px'>"
+    + "<select onchange='_avL.f=this.value;renderListeAvoirs()' style='padding:8px;border-radius:8px;border:1px solid #ccc'>"+sel("actifs","En cours")+sel("utilises","Utilisés")+sel("expires","Expirés")+sel("tous","Tous")+"</select></div>"
+    + "<div style='font-size:12px;color:#666;margin-bottom:8px'>"+l.length+" avoir(s)"+(totSolde>0?" · solde restant : <b>"+eur(totSolde)+"</b>":"")+"</div>"
+    + (l.slice(0,300).map(a => { const [st, col] = statutAvoirTxt(a);
+        return "<div style='border:1px solid #eee;border-radius:8px;padding:9px 11px;margin-bottom:6px'>"
+          + "<div style='display:flex;justify-content:space-between;gap:8px'><b>"+echapResa(nomClientAvoir(a))+"</b><span style='color:"+col+";font-size:12px;font-weight:600;white-space:nowrap'>"+st+"</span></div>"
+          + "<div style='font-size:12px;color:#555;margin-top:2px'>"+labelTypeAvoir(a.typeAvoir,a.source)+" · n° "+echapResa(a.code||a.id||"")+"</div>"
+          + "<div style='font-size:12px;color:#555'>Émis le "+(a.date?new Date(a.date).toLocaleDateString("fr-FR"):"—")+(a.expiration?" · valable jusqu'au "+new Date(a.expiration).toLocaleDateString("fr-FR"):"")
+          + " · montant "+eur(parseFloat(a.montant||a.solde)||0)+(a.utilise||!(parseFloat(a.solde)>0)?"":" · <b>reste "+eur(parseFloat(a.solde)||0)+"</b>")+"</div></div>"; }).join("")
+      || "<p style='color:#888;font-size:13px'>Aucun avoir.</p>")
+    + (l.length>300?"<p style='font-size:12px;color:#888'>… affinez la recherche</p>":"") + "</div>";
+}
 function renderHistorique() {
   if(!STATE.histoFilters) STATE.histoFilters = {dateDebut:'',dateFin:'',vendeur:'',categorie:'',payMode:'',search:'',montant:''};
   const f = STATE.histoFilters;
@@ -12743,6 +12787,7 @@ function renderHistorique() {
   html += '<div style="font-weight:500;font-size:13px;margin-bottom:10px;">🔍 Filtres</div>';
   html += '<div style="display:flex;gap:6px;margin-bottom:10px;">';
   if(histoV1) html += '<button onclick="const d=new Date();d.setDate(d.getDate()-1);const s=dateLocaleStr(d);STATE.histoFilters.dateDebut=s;STATE.histoFilters.dateFin=s;render()" style="padding:6px 12px;background:#f5f0f2;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:500;color:#993556;">📅 Hier</button>';
+  html += '<button onclick="ouvrirListeAvoirs()" style="padding:6px 12px;background:#fff0f5;border:1px solid #e8b4c8;color:#993556;border-radius:8px;cursor:pointer;font-size:12px;font-weight:500;">🎫 Avoirs émis</button>';
   html += '<button onclick="const s=dateLocaleStr();STATE.histoFilters.dateDebut=s;STATE.histoFilters.dateFin=s;render()" style="padding:6px 12px;background:#f5f0f2;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:500;color:#993556;">📅 Aujourd\'hui</button>';
   html += '</div>';
   html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">';
