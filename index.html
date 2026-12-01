@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v318";
+const APP_VERSION = "v319";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -12729,7 +12729,10 @@ function renderListeAvoirs() {
     m.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:10px";
     m.onclick = e => { if(e.target===m) m.remove(); }; document.body.appendChild(m); }
   const q = normStr(_avL.q).trim();
-  let l = (STATE.avoirs||[]).slice().sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+  // Seulement les avoirs d'échange/retour (et leurs reliquats) : pas les bons de bienvenue, anniversaire, fidélité, chèques cadeaux ni dépôt-vente
+  const EXCLUS = ["bienvenue","anniversaire","fidelite400","cheque_cadeau_vendu","cadeau_reliquat","depotVente"];
+  let l = (STATE.avoirs||[]).filter(a => !EXCLUS.includes(a.typeAvoir) && !["cheque_cadeau","vente_cheque_cadeau","fidelite400","depotVente"].includes(a.source))
+    .slice().sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
   l = l.filter(a => { const s = statutAvoirTxt(a)[0];
     if(_avL.f==="actifs") return s==="Actif" || s==="À venir" || s==="Expiré (récupérable)";
     if(_avL.f==="utilises") return s==="Utilisé";
@@ -12739,7 +12742,7 @@ function renderListeAvoirs() {
   const totSolde = l.filter(a=>statutAvoirTxt(a)[0]!=="Utilisé").reduce((t,a)=>t+(parseFloat(a.solde)||0),0);
   const sel = (v,t) => "<option value='"+v+"'"+(_avL.f===v?" selected":"")+">"+t+"</option>";
   m.innerHTML = "<div style='background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:90vh;overflow:auto;padding:16px'>"
-    + "<div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>🎫 Avoirs émis</h3><button onclick=\"document.getElementById('modal-liste-avoirs').remove()\" style='border:0;background:none;font-size:22px;cursor:pointer'>✕</button></div>"
+    + "<div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>🎫 Avoirs émis (échanges et retours)</h3><button onclick=\"document.getElementById('modal-liste-avoirs').remove()\" style='border:0;background:none;font-size:22px;cursor:pointer'>✕</button></div>"
     + "<div style='display:flex;gap:6px;margin:10px 0'><input id='av-q' value='"+echapResa(_avL.q)+"' oninput='_avL.q=this.value;renderListeAvoirs();setTimeout(()=>{const i=document.getElementById(\"av-q\");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},0)' placeholder='Cliente, n° d’avoir, type…' style='flex:1;padding:9px;border:1px solid #ccc;border-radius:8px'>"
     + "<select onchange='_avL.f=this.value;renderListeAvoirs()' style='padding:8px;border-radius:8px;border:1px solid #ccc'>"+sel("actifs","En cours")+sel("utilises","Utilisés")+sel("expires","Expirés")+sel("tous","Tous")+"</select></div>"
     + "<div style='font-size:12px;color:#666;margin-bottom:8px'>"+l.length+" avoir(s)"+(totSolde>0?" · solde restant : <b>"+eur(totSolde)+"</b>":"")+"</div>"
