@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v320";
+const APP_VERSION = "v321";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3915,6 +3915,7 @@ window.setTab = t => {
   if(STATE.vendeur?.id!=="V1" && ["boutiques","operation"].includes(STATE.statPer)) STATE.statPer = "jour"; // v292 if(STATE.vendeur?.role==="stagiaire" && !["caisse","crm","reservations"].includes(t)) t = "caisse";
   // v282 : en ouvrant les Stats, on arrive toujours sur « Jour » (aujourd'hui)
   if(t==="stats" && STATE.tab!=="stats") { STATE.statPer = "jour"; STATE.statOffsetJour = 0; }
+  if(!["historique","annulations"].includes(t)) STATE.annulVisibles = false;
   setState({tab:t}); };
 window.fermerInfoModal = () => {
   const m = document.getElementById('info-art-modal');
@@ -12709,6 +12710,14 @@ function renderClientDetail() {
 }
 
 // ─── HISTORIQUE VENTES ─────────────────────────────────────────
+// v321 : taper son code gérante dans la recherche de l'Historique fait apparaître le bouton Annulations (rien de visible sinon)
+window.codeSecretAnnulations = (el) => {
+  const v1 = VENDEURS.find(v=>v.id==="V1");
+  if(STATE.vendeur?.id!=="V1" || !v1 || String(el.value).replace(/\s/g,"")!==String(v1.code)) return false;
+  STATE.histoFilters.search = ""; el.value = "";
+  setState({annulVisibles: true});
+  return true;
+};
 window.ouvrirAnnulationsCode = () => {
   if(STATE.vendeur?.id!=="V1") return;
   if(!verifierCodeManager("Accès aux annulations de tickets.")) return;
@@ -12796,7 +12805,7 @@ function renderHistorique() {
   html += '<div style="font-weight:500;font-size:13px;margin-bottom:10px;">🔍 Filtres</div>';
   html += '<div style="display:flex;gap:6px;margin-bottom:10px;">';
   if(histoV1) html += '<button onclick="const d=new Date();d.setDate(d.getDate()-1);const s=dateLocaleStr(d);STATE.histoFilters.dateDebut=s;STATE.histoFilters.dateFin=s;render()" style="padding:6px 12px;background:#f5f0f2;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:500;color:#993556;">📅 Hier</button>';
-  if(histoV1) html += '<button onclick="ouvrirAnnulationsCode()" style="padding:6px 12px;background:#f5f0f2;border:1px solid #ddd;color:#555;border-radius:8px;cursor:pointer;font-size:12px;">🔒 Annulations</button>';
+  if(histoV1 && STATE.annulVisibles) html += '<button onclick="setTab(\'annulations\')" style="padding:6px 12px;background:#f5f0f2;border:1px solid #ddd;color:#555;border-radius:8px;cursor:pointer;font-size:12px;">🔒 Annulations</button>';
   html += '<button onclick="ouvrirListeAvoirs()" style="padding:6px 12px;background:#fff0f5;border:1px solid #e8b4c8;color:#993556;border-radius:8px;cursor:pointer;font-size:12px;font-weight:500;">🎫 Avoirs émis</button>';
   html += '<button onclick="const s=dateLocaleStr();STATE.histoFilters.dateDebut=s;STATE.histoFilters.dateFin=s;render()" style="padding:6px 12px;background:#f5f0f2;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:500;color:#993556;">📅 Aujourd\'hui</button>';
   html += '</div>';
@@ -12810,7 +12819,7 @@ function renderHistorique() {
   html += '</div>';
   html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">';
   html += '<select onchange="STATE.histoFilters.categorie=this.value;render()" style="border:1px solid #ddd;border-radius:6px;padding:5px;font-size:13px;"><option value="">Toutes catégories</option>'+CATEGORIES.map(c=>'<option value="'+c+'"'+(f.categorie===c?' selected':'')+'>'+c+'</option>').join('')+'</select>';
-  html += '<input type="text" placeholder="Chercher client ou article..." value="'+f.search+'" oninput="STATE.histoFilters.search=this.value;clearTimeout(window._histoTimer);window._histoTimer=setTimeout(render,300)" style="border:1px solid #ddd;border-radius:6px;padding:5px;font-size:13px;"/>';
+  html += '<input type="text" placeholder="Chercher client ou article..." value="'+f.search+'" oninput="if(codeSecretAnnulations(this))return;STATE.histoFilters.search=this.value;clearTimeout(window._histoTimer);window._histoTimer=setTimeout(render,300)" style="border:1px solid #ddd;border-radius:6px;padding:5px;font-size:13px;"/>';
   html += '</div>';
   html += '<input type="text" inputmode="decimal" placeholder="🔎 Chercher par montant (ex: 69,50)" value="'+(f.montant||'')+'" oninput="STATE.histoFilters.montant=this.value;clearTimeout(window._histoTimer);window._histoTimer=setTimeout(render,300)" style="width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:6px;padding:5px;font-size:13px;"/>';
   html += '<div style="font-size:10px;color:#aaa;margin-top:3px;">Retrouve le ticket dont le total (ou l\'un des deux montants d\'un paiement mixte) correspond.</div>';
