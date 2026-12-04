@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v322";
+const APP_VERSION = "v323";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -11350,6 +11350,8 @@ window.imprimerToutStock = () => {
   ${cssCalageEtiquettes()}</style></head><body>
   <div class="no-print" onclick="window.print()">🖨️ Cliquer ici pour imprimer — ou Ctrl+P</div>
 ${barreCalageHTML()}  ${etiqHtml}
+  <script>/* v323 : la fenêtre d'impression s'ouvre toute seule (une fois les codes-barres chargés) */
+  window.addEventListener("load", function(){ setTimeout(function(){ try { window.focus(); window.print(); } catch(e){} }, 700); });<\/script>
   </body></html>`;
 
   const blob = new Blob([html], {type:'text/html;charset=utf-8'});
@@ -22598,6 +22600,8 @@ window.imprimerLotEtiquettes = () => {
   ${cssCalageEtiquettes()}</style></head><body>
   <div class="no-print" onclick="window.print()">🖨️ Cliquer ici pour imprimer — ou Ctrl+P</div>
 ${barreCalageHTML()}  ${etiqHtml}
+  <script>/* v323 : la fenêtre d'impression s'ouvre toute seule (une fois les codes-barres chargés) */
+  window.addEventListener("load", function(){ setTimeout(function(){ try { window.focus(); window.print(); } catch(e){} }, 700); });<\/script>
   </body></html>`;
 
   const blob = new Blob([html], {type:'text/html;charset=utf-8'});
