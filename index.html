@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v323";
+const APP_VERSION = "v324";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -11358,7 +11358,7 @@ ${barreCalageHTML()}  ${etiqHtml}
   const url = URL.createObjectURL(blob);
   const w = window.open(url, '_blank');
   if(!w) alert("⚠️ Popups bloqués. Autorisez les popups pour ce site.");
-  else setTimeout(()=>URL.revokeObjectURL(url), 10000);
+  else setTimeout(()=>URL.revokeObjectURL(url), 30*60*1000); // v324 : garder la page vivante (l'aperçu d'impression de Chrome la relit)
 };
 
 // v240 : calage d'impression des étiquettes, propre à chaque boutique (imprimantes différentes)
@@ -11506,7 +11506,7 @@ ${barreCalageHTML()}${etiqsHTML}
   if(!w) {
     alert("⚠️ Popups bloqués.\nAutorisez les popups pour ce site dans les paramètres du navigateur,\npuis réessayez.");
   } else {
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    setTimeout(() => URL.revokeObjectURL(url), 30*60*1000);
   }
 };
 
@@ -16382,7 +16382,7 @@ ${f.notes?`<div style="margin-top:20px;padding:12px;background:#f9f6f8;border-ra
   const url = URL.createObjectURL(blob);
   const w = window.open(url,'_blank');
   if(!w) alert("⚠️ Popups bloqués.");
-  else setTimeout(()=>URL.revokeObjectURL(url),10000);
+  else setTimeout(()=>URL.revokeObjectURL(url),30*60*1000);
 }
 
 // ─── FACTURES FOURNISSEURS ──────────────────────────────────────────
@@ -22496,6 +22496,7 @@ function renderLotEtiqModal() {
     html += '<button onclick="confirmerToutStockSelection()" style="width:100%;padding:11px;background:#3b6d11;color:#fff;border:none;border-radius:9px;cursor:pointer;font-weight:500;font-size:13px;margin-bottom:8px;">📦 1 étiquette par unité en stock (remplace la liste ci-dessus)</button>';
   }
   html += '<button onclick="imprimerLotEtiquettes()" style="width:100%;padding:13px;background:#185fa5;color:#fff;border:none;border-radius:9px;cursor:pointer;font-weight:500;font-size:14px;">🖨️ Imprimer les étiquettes (lignes actuelles)</button>';
+  html += '<button onclick="imprimerLotEtiquettesDirect()" style="width:100%;margin-top:6px;padding:10px;background:#fff;color:#185fa5;border:1px solid #185fa5;border-radius:9px;cursor:pointer;font-size:13px;">🖨️ Impression directe (si la page ne s\'imprime pas)</button>';
   html += '</div></div></div>';
   return html;
 }
@@ -22604,12 +22605,22 @@ ${barreCalageHTML()}  ${etiqHtml}
   window.addEventListener("load", function(){ setTimeout(function(){ try { window.focus(); window.print(); } catch(e){} }, 700); });<\/script>
   </body></html>`;
 
+  if(window._etiqDirect) {
+    // v324 : impression directe dans la caisse (cadre invisible), sans nouvelle fenêtre
+    window._etiqDirect = false;
+    const f = document.createElement("iframe");
+    f.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0";
+    document.body.appendChild(f); f.srcdoc = html;
+    setTimeout(() => { try { f.remove(); } catch(e) {} }, 5*60*1000);
+    return;
+  }
   const blob = new Blob([html], {type:'text/html;charset=utf-8'});
   const url = URL.createObjectURL(blob);
   const w = window.open(url, '_blank');
   if(!w) alert("⚠️ Popups bloqués. Autorisez les popups pour ce site.");
-  else setTimeout(()=>URL.revokeObjectURL(url), 10000);
+  else setTimeout(()=>URL.revokeObjectURL(url), 30*60*1000); // v324 : garder la page vivante (l'aperçu d'impression de Chrome la relit)
 };
+window.imprimerLotEtiquettesDirect = () => { window._etiqDirect = true; try { imprimerLotEtiquettes(); } finally { window._etiqDirect = false; } };
 
 // ─── IMPRESSION FACTURES EN LOT ────────────────────────────────
 
