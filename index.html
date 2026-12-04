@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v321";
+const APP_VERSION = "v322";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -12714,7 +12714,7 @@ function renderClientDetail() {
 window.codeSecretAnnulations = (el) => {
   const v1 = VENDEURS.find(v=>v.id==="V1");
   if(STATE.vendeur?.id!=="V1" || !v1 || String(el.value).replace(/\s/g,"")!==String(v1.code)) return false;
-  STATE.histoFilters.search = ""; el.value = "";
+  STATE.histoFilters.search = ""; STATE.histoFilters.montant = ""; el.value = "";
   setState({annulVisibles: true});
   return true;
 };
@@ -12821,7 +12821,7 @@ function renderHistorique() {
   html += '<select onchange="STATE.histoFilters.categorie=this.value;render()" style="border:1px solid #ddd;border-radius:6px;padding:5px;font-size:13px;"><option value="">Toutes catégories</option>'+CATEGORIES.map(c=>'<option value="'+c+'"'+(f.categorie===c?' selected':'')+'>'+c+'</option>').join('')+'</select>';
   html += '<input type="text" placeholder="Chercher client ou article..." value="'+f.search+'" oninput="if(codeSecretAnnulations(this))return;STATE.histoFilters.search=this.value;clearTimeout(window._histoTimer);window._histoTimer=setTimeout(render,300)" style="border:1px solid #ddd;border-radius:6px;padding:5px;font-size:13px;"/>';
   html += '</div>';
-  html += '<input type="text" inputmode="decimal" placeholder="🔎 Chercher par montant (ex: 69,50)" value="'+(f.montant||'')+'" oninput="STATE.histoFilters.montant=this.value;clearTimeout(window._histoTimer);window._histoTimer=setTimeout(render,300)" style="width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:6px;padding:5px;font-size:13px;"/>';
+  html += '<input type="text" inputmode="decimal" placeholder="🔎 Chercher par montant (ex: 69,50)" value="'+(f.montant||'')+'" oninput="if(codeSecretAnnulations(this))return;STATE.histoFilters.montant=this.value;clearTimeout(window._histoTimer);window._histoTimer=setTimeout(render,300)" style="width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:6px;padding:5px;font-size:13px;"/>';
   html += '<div style="font-size:10px;color:#aaa;margin-top:3px;">Retrouve le ticket dont le total (ou l\'un des deux montants d\'un paiement mixte) correspond.</div>';
   if(f.dateDebut||f.dateFin||f.vendeur||f.payMode||f.categorie||f.search||f.montant) {
     html += '<button onclick="STATE.histoFilters={dateDebut:\'\',dateFin:\'\',vendeur:\'\',categorie:\'\',payMode:\'\',search:\'\',montant:\'\'};render()" style="margin-top:8px;padding:5px 12px;background:#f5f0f2;border:none;border-radius:6px;cursor:pointer;font-size:12px;color:#888;">✕ Effacer filtres</button>';
