@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v325";
+const APP_VERSION = "v326";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -12468,12 +12468,13 @@ window.envoyerEmailBienvenue = async (client, code, dateFin) => {
         <div style="font-size:11px;color:#aaa;margin-bottom:4px;">Votre code</div>
         <div style="font-size:18px;font-weight:700;color:#993556;letter-spacing:3px;font-family:monospace;">${code}</div>
       </div>
-      <div style="font-size:11px;color:#aaa;margin-top:12px;">Valable dès demain jusqu'au <strong>${dateFin}</strong></div>
+      <div style="font-size:12px;color:#993556;font-weight:600;margin-top:12px;">Dès 20 € d'achat, hors vide dressing</div>
+      <div style="font-size:11px;color:#aaa;margin-top:4px;">Valable dès demain jusqu'au <strong>${dateFin}</strong></div>
     </td></tr>
     </table>
     <p style="font-size:14px;color:#555;line-height:1.7;margin:0 0 20px;">
-      Votre bon sera appliqué automatiquement lors de votre prochaine visite en boutique.<br>
-      Il est valable sur tous vos achats pendant 3 mois.
+      Votre bon de 5 € est utilisable lors de votre prochaine visite en boutique, <strong>dès 20 € d'achat (hors articles du vide dressing)</strong>.<br>
+      Il est valable 3 mois.
     </p>
     <p style="font-size:14px;color:#555;margin:0;">
       À très bientôt dans votre boutique 💕<br>
@@ -19569,7 +19570,7 @@ window.envoyerBonAnniversaire = async (client, annee) => {
         <div style="font-size:18px;font-weight:700;color:#993556;letter-spacing:3px;font-family:monospace;">${code}</div>
       </div>
       <div style="font-size:11px;color:#aaa;margin-top:12px;">Valable du <strong>${dateDebut}</strong> au <strong>${dateFinStr}</strong></div>
-      <div style="font-size:11px;color:#aaa;margin-top:4px;">Dès 20€ d'achat en boutique</div>
+      <div style="font-size:11px;color:#aaa;margin-top:4px;">Dès 20€ d'achat en boutique, hors vide dressing</div>
     </td></tr>
     </table>
     <p style="font-size:14px;color:#555;line-height:1.7;margin:0 0 20px;">
