@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v326";
+const APP_VERSION = "v327";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3684,7 +3684,7 @@ function renderDepotVente() {
           return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:4px 0;">
             <span>🕐 ${a.p.name}${marqueDepot(a.p)?" <i style='color:#888;'>("+marqueDepot(a.p)+")</i>":""} — ${eur(a.p.price)}${a.p.depotTransfereVers&&!(a.p.stock>0)?` <span style="background:#eef4fd;color:#185fa5;font-size:10px;padding:1px 6px;border-radius:6px;">📍 ${nomBoutiqueCourt(a.p.depotTransfereVers)||"autre boutique"}</span>`:""}${a.p.depotTransfereVers&&!(a.p.stock>0)?"":htmlIndicesVenteDepot(a.p)}</span>
             <span style="display:flex;gap:4px;">
-              ${peutGererBoutiques() && BOUTIQUES.length>1 && (a.p.stock>0) ? `<button onclick="ouvrirTransfertBoutique('${a.pid}')" title="Envoyer cet article dans l'autre boutique" style="background:#eef4fd;color:#185fa5;border:none;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;">📦↔️</button>` : ""}
+              ${peutTransfererStock() && BOUTIQUES.length>1 && (a.p.stock>0) ? `<button onclick="ouvrirTransfertBoutique('${a.pid}')" title="Envoyer cet article dans l'autre boutique" style="background:#eef4fd;color:#185fa5;border:none;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;">📦↔️</button>` : ""}
               <button onclick="encaisserArticleDepot('${a.pid}')" title="Mettre cet article dans le panier (si le code-barres ne passe pas)" style="background:#993556;color:#fff;border:none;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;">🛒 Encaisser</button>
               <button onclick="renouvelerArticleDepot('${a.pid}')" style="background:#eef4fd;color:#185fa5;border:none;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;">🔄 Renouveler</button>
               <button onclick="retirerArticleDepot('${a.pid}')" style="background:#fcebeb;color:#a32d2d;border:none;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;">🗑️ Retirer</button>
@@ -3693,7 +3693,7 @@ function renderDepotVente() {
         }).join("")}
       </div>
 
-      ${enVente.length && peutGererBoutiques() && BOUTIQUES.length>1 && enVente.some(a=>(a.p.stock||0)>0)?`<button onclick="transfererLotDepot('${lot.id}')" style="width:100%;margin-top:10px;padding:8px;background:#fff;color:#185fa5;border:1px solid #b8d4f5;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;">📦↔️ Transférer tout le dépôt vers ${(BOUTIQUES.find(b=>b.id!==BOUTIQUE_ID_ACTUEL)?.nom||"l'autre boutique").replace(/^Belle\s*&\s*Jolie\s*[—-]\s*/,"")}</button>`:""}
+      ${enVente.length && peutTransfererStock() && BOUTIQUES.length>1 && enVente.some(a=>(a.p.stock||0)>0)?`<button onclick="transfererLotDepot('${lot.id}')" style="width:100%;margin-top:10px;padding:8px;background:#fff;color:#185fa5;border:1px solid #b8d4f5;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;">📦↔️ Transférer tout le dépôt vers ${(BOUTIQUES.find(b=>b.id!==BOUTIQUE_ID_ACTUEL)?.nom||"l'autre boutique").replace(/^Belle\s*&\s*Jolie\s*[—-]\s*/,"")}</button>`:""}
       ${enVente.length?`<button onclick="ouvrirProlongDepot('${lot.id}')" style="width:100%;margin-top:10px;padding:8px;background:#eef4fd;color:#185fa5;border:1px solid #b8d4f5;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;">🔄 Prolonger le dépôt / changer les prix</button>`:""}
       <button onclick="envoyerRecapDepot('${lot.id}')" style="width:100%;margin-top:10px;padding:8px;background:#fff;color:#993556;border:1px solid #e8c4d3;border-radius:8px;cursor:pointer;font-size:12px;">✉️ ${lot.recapEnvoyeLe?"Renvoyer le récapitulatif (envoyé le "+new Date(lot.recapEnvoyeLe).toLocaleDateString("fr-FR")+(lot.recapNbArticles?", "+lot.recapNbArticles+" art.":"")+")":"Envoyer le récapitulatif par mail"}${emailLotDepot(lot)?" · "+emailLotDepot(lot):""}</button>
       ${true ? `<button onclick="ouvrirAjoutDepot('${lot.id}')" style="width:100%;margin-top:10px;padding:8px;background:#f5f0f2;color:#555;border:1px dashed #d8c8d0;border-radius:8px;cursor:pointer;font-size:12px;">➕ Ajouter des articles à ce dépôt</button>`:""}
@@ -9885,7 +9885,7 @@ function renderStockAutreBoutiqueModal() {
           : data==="erreur" ? `<div style="text-align:center;color:#a32d2d;padding:20px 0;">⚠️ Erreur de chargement. Vérifie ta connexion et réessaie.</div>`
           : !data ? "" : data.map(b=>{
             const liste = (b.products||[]).filter(p=>!q || normStr(p.name+" "+p.ref+" "+(p.marque||"")).includes(q));
-            const peutCopier = peutGererBoutiques();
+            const peutCopier = peutTransfererStock();
             const refsIci = new Set((STATE.products||[]).map(x=>String(x.ref||"").trim().toLowerCase()).filter(Boolean));
             const sel = new Set(STATE._copieSel||[]);
             return `
@@ -10058,7 +10058,7 @@ prods.forEach(p=>{
   t += '<td style="padding:9px 6px;font-weight:500;color:'+stockColor+';">'+stockLabel+'</td>';
   t += '<td style="padding:9px 6px;"><div style="display:flex;gap:4px;">';
   t += '<button onclick="openStkModal(\''+p.id+'\')" class="btn-ghost">Stock</button>';
-  if(peutGererBoutiques() && BOUTIQUES.length>1) t += '<button onclick="ouvrirTransfertBoutique(\''+p.id+'\')" class="btn-ghost" title="Transférer vers une autre boutique">📦↔️</button>';
+  if(peutTransfererStock() && BOUTIQUES.length>1) t += '<button onclick="ouvrirTransfertBoutique(\''+p.id+'\')" class="btn-ghost" title="Transférer vers une autre boutique">📦↔️</button>';
   t += '<button onclick="openBCModal(\''+p.id+'\')" class="btn-ghost">Étiquette</button>';
   // Bouton lot stock : uniquement si l'article a des variantes avec stock
   const svLot = p.stockVariantes||{};
@@ -10770,6 +10770,8 @@ function renderDuelBoutiques() {
   return `<div style="width:100%;margin:4px 0 8px;"><div style="font-size:12px;font-weight:600;color:#555;margin-bottom:5px;">🏆 Challenge du jour</div><div style="display:flex;gap:8px;flex-wrap:wrap;">${cartes}</div></div>`;
 }
 function peutGererBoutiques() { return !!STATE.vendeur && ["V1","V3"].includes(STATE.vendeur.id); }
+// v327 : transferts de stock / fiches entre boutiques : Élodie, Sabrina et Leyna
+function peutTransfererStock() { return !!STATE.vendeur && ["V1","V3","V6"].includes(STATE.vendeur.id); }
 function peutGererArtisans() { return !!STATE.vendeur && GESTION_ARTISANS_IDS.includes(STATE.vendeur.id); }
 // Article d'artisan : case Artisan cochée OU nom d'artisan renseigné (créations en dépôt comprises, hors vide-dressing)
 function estProduitArtisan(p) { return !!p && !p.depotVente && (!!p.artisanat || !!String(p.nomArtisan||"").trim()); }
@@ -21876,7 +21878,7 @@ function renderBoutonLotEtiq(nb) {
   return '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">'    +'<button onclick="ouvrirModalLotEtiq()" style="padding:8px 14px;background:#185fa5;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;">🏷️ Étiquettes lot ('+nb+')</button>'    +(cats.length>0?'<select onchange="if(this.value){imprimerEtiquettesCat(this.value);this.value=\'\'}" style="padding:8px 10px;border:1px solid #185fa5;border-radius:8px;font-size:12px;color:#185fa5;cursor:pointer;"><option value="">Par catégorie...</option>'+catsOptions+'</select>':'')
     +'</div>'
        + '<button onclick="ajouterToutStockSelection();ouvrirModalLotEtiq()" style="padding:8px 14px;background:#993556;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;">📦 Tout le stock</button>'
-       + (peutGererBoutiques() && BOUTIQUES.length>1 ? (()=>{ const autre = BOUTIQUES.find(b=>b.id!==BOUTIQUE_ID_ACTUEL); const nomA = (autre?.nom||"").replace(/^Belle & Jolie — /,"");
+       + (peutTransfererStock() && BOUTIQUES.length>1 ? (()=>{ const autre = BOUTIQUES.find(b=>b.id!==BOUTIQUE_ID_ACTUEL); const nomA = (autre?.nom||"").replace(/^Belle & Jolie — /,"");
            return '<button onclick="copierFichesSelection()" style="padding:8px 12px;background:#fff;color:#185fa5;border:1px solid #b5d4f4;border-radius:8px;cursor:pointer;font-size:13px;">📋 Créer les fiches à '+nomA+' ('+nb+')</button>'
              + '<button onclick="ouvrirTransfertGroupe()" style="padding:8px 12px;background:#fff;color:#993556;border:1px solid #e8c4d3;border-radius:8px;cursor:pointer;font-size:13px;">📦↔️ Transfert partiel vers '+nomA+' ('+nb+')</button>'
              + '<button onclick="transfererStockSelection()" style="padding:8px 12px;background:#fff;color:#993556;border:1px solid #e8c4d3;border-radius:8px;cursor:pointer;font-size:13px;">📦↔️ Transférer tout leur stock à '+nomA+'</button>'; })() : "")
