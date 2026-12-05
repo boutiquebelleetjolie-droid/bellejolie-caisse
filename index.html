@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v324";
+const APP_VERSION = "v325";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -959,7 +959,7 @@ function avantagesClientTexte(cf) {
     else if(cf.bonFid15Disponible && now - new Date(cf.bonFid15Disponible) < J90) l.push("🎀 Votre remise fidélité de <b>−15 %</b> est disponible sur votre prochain achat.");
     else { try { const pf = profilFidelite(cf.id, 0); if(pf.programme===1) { const n = pf.nb40Total%8; if(n>=7) l.push("🎯 Encore 1 passage de 40 € ou plus et vous profitez de <b>−20 %</b> !"); else if(n>0) l.push("🎯 Carte fidélité : <b>"+n+"/8</b> passages de 40 € ou plus."); } } catch(e) {} }
     (STATE.avoirs||[]).filter(a => a.clientId===cf.id && !a.utilise && (parseFloat(a.solde)||0)>0 && !statutExpirationAvoir(a).bloque && (!a.date || new Date(a.date)<=new Date()))
-      .forEach(a => l.push(labelTypeAvoir(a.typeAvoir, a.source)+" : <b>"+eur(parseFloat(a.solde))+"</b> à utiliser en boutique"+(a.expiration?" (jusqu'au "+new Date(a.expiration).toLocaleDateString("fr-FR")+")":"")+"."));
+      .forEach(a => l.push(labelTypeAvoir(a.typeAvoir, a.source)+" : <b>"+eur(parseFloat(a.solde))+"</b> à utiliser en boutique"+((a.typeAvoir==="bienvenue"||a.typeAvoir==="anniversaire")?" dès 20 € d'achat, hors vide dressing":"")+(a.expiration?" (jusqu'au "+new Date(a.expiration).toLocaleDateString("fr-FR")+")":"")+"."));
   }
   if(typeof bonFlyerActif==="function" && bonFlyerActif()) l.push("🎁 Offre du moment : <b>5 € offerts dès 30 € d'achat</b> jusqu'au "+BON_FLYER.fin.toLocaleDateString("fr-FR")+".");
   return l;
@@ -995,7 +995,7 @@ async function envoyerMailResaWeb(k, r, type="recu", motCle="") {
     + "<table width='100%' cellpadding='0' cellspacing='0'>"+arts+"<tr><td style='padding-top:10px;font-size:14px;font-weight:bold'>Total</td><td style='padding-top:10px;text-align:right;font-size:14px;font-weight:bold'>"+eur(r.total)+"</td></tr></table>"
     + (av.length ? "<div style='background:#fbeeeb;border-left:3px solid #c8476f;padding:14px 16px;margin:22px 0 0'><div style='font-size:11px;letter-spacing:2px;color:#c8476f;margin-bottom:8px'>VOS AVANTAGES</div>"+av.map(x=>"<p style='font-size:14px;color:#333;margin:6px 0;line-height:1.5'>"+x+"</p>").join("")+"<p style='font-size:12px;color:#888;margin:8px 0 0'>Ils seront appliqués en boutique lors de votre passage.</p></div>" : "")
     + (tokCf ? "<p style='margin:16px 0 0;font-size:13px'><a href='"+URL_SITE+"#/compte/"+tokCf+"' style='color:#c8476f'>Voir tous mes avantages en ligne →</a></p>" : "")
-    + (!cf ? "<p style='font-size:13px;color:#666;margin:20px 0 0;line-height:1.5'>Pas encore de compte fidélité ? Demandez-le en boutique : <b>5 € offerts</b> en bienvenue et des remises à chaque palier.</p>" : "")
+    + (!cf ? "<p style='font-size:13px;color:#666;margin:20px 0 0;line-height:1.5'>Pas encore de compte fidélité ? Demandez-le en boutique : <b>5 € offerts dès 20 € d'achat</b> (hors vide dressing) en bienvenue et des remises à chaque palier.</p>" : "")
     + "<div style='border-top:1px solid #eee;margin-top:24px;padding-top:16px;font-size:13px;color:#555;line-height:1.6'><b>Belle&amp;Jolie "+echapResa(bq.ville)+"</b>"+(bq.ville==="Chartres"?" — Galerie Monoprix":"")+"<br>"+echapResa(bq.adresse)+"<br><span style='color:#888'>"+echapResa(bq.horaires).replace(/\|/g,"<br>")+"</span></div>"
     + "</td></tr><tr><td style='text-align:center;padding:14px;font-size:10px;color:#aaa'>Merci de ne pas répondre directement à cet e-mail · <a href='mailto:boutiquebelleetjolie@gmail.com' style='color:#993556'>boutiquebelleetjolie@gmail.com</a></td></tr></table></div>";
   try {
@@ -1062,7 +1062,7 @@ async function traiterDemandeCompte(k, r) {
       + "<p style='font-size:12px;color:#888'>Ce lien est personnel : ne le transférez pas.</p>" + pied;
   } else {
     sujet = "Votre compte fidélité Belle&Jolie";
-    html = entete + "<p style='margin:0 0 14px;color:#222;font-size:15px'>Bonjour,</p><p>Nous n'avons pas trouvé de compte fidélité avec cette adresse e-mail.</p><p>Créez-le gratuitement lors de votre prochain passage en boutique (Chartres — Galerie Monoprix, ou Dreux) : <b>5 € offerts</b> en bienvenue, puis des remises à chaque palier.</p>"
+    html = entete + "<p style='margin:0 0 14px;color:#222;font-size:15px'>Bonjour,</p><p>Nous n'avons pas trouvé de compte fidélité avec cette adresse e-mail.</p><p>Créez-le gratuitement lors de votre prochain passage en boutique (Chartres — Galerie Monoprix, ou Dreux) : <b>5 € offerts dès 20 € d'achat</b> (hors vide dressing) en bienvenue, puis des remises à chaque palier.</p>"
       + "<p style='text-align:center;margin:24px 0'><a href='"+URL_SITE+"' style='background:#141414;color:#fff;text-decoration:none;padding:14px 28px;font-size:12px;letter-spacing:3px'>DÉCOUVRIR LA COLLECTION</a></p>" + pied;
   }
   try { await emailjs.send(STATE.emailjsServiceId, STATE.emailjsTemplateId, {to_email: email, to_name: (cf&&cf.prenom)||"", subject: sujet, message: html}); }
@@ -5997,7 +5997,7 @@ function renderCaisse() {
                       <span style="font-size:13px;font-weight:700;color:#3b6d11;">-5€ offerts</span>
                       <button onclick="utiliserAvoirId('${bonBienv.id}')" style="background:#3b6d11;color:#fff;border:none;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer;font-weight:500;">🎁 Utiliser</button>
                     </div>
-                    <div style="font-size:10px;color:#aaa;margin-top:3px;">Valable jusqu'au ${new Date(bonBienv.expiration).toLocaleDateString("fr-FR")} · dès 20€ d'achat</div>
+                    <div style="font-size:10px;color:#aaa;margin-top:3px;">Valable jusqu'au ${new Date(bonBienv.expiration).toLocaleDateString("fr-FR")} · dès 20€ d'achat, hors vide dressing</div>
                   </div>`:""}
                   ${bonAnniv?`<div style="background:#fbeaf0;border:1px solid #993556;border-radius:8px;padding:7px 10px;margin-bottom:6px;">
                     <div style="font-size:12px;color:#993556;font-weight:600;margin-bottom:4px;">🎂 Bon anniversaire disponible !</div>
@@ -6005,7 +6005,7 @@ function renderCaisse() {
                       <span style="font-size:13px;font-weight:700;color:#993556;">-5€ offerts</span>
                       <button onclick="utiliserAvoirId('${bonAnniv.id}')" style="background:#993556;color:#fff;border:none;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer;font-weight:500;">🎁 Utiliser</button>
                     </div>
-                    <div style="font-size:10px;color:#aaa;margin-top:3px;">Valable jusqu'au ${new Date(bonAnniv.expiration).toLocaleDateString("fr-FR")} · dès 20€ d'achat</div>
+                    <div style="font-size:10px;color:#aaa;margin-top:3px;">Valable jusqu'au ${new Date(bonAnniv.expiration).toLocaleDateString("fr-FR")} · dès 20€ d'achat, hors vide dressing</div>
                   </div>`:""}
                   ${avoirsClient.length?`<div style="background:#fff3e8;border:1px solid #e07c00;border-radius:8px;padding:6px 8px;">
                     <div style="font-size:11px;color:#e07c00;font-weight:600;margin-bottom:4px;">🎟️ Avoir(s) :</div>
@@ -6845,10 +6845,12 @@ window.utiliserAvoirId = (avoirId) => {
     return;
   }
   if(avoir.typeAvoir==="bienvenue" || avoir.typeAvoir==="anniversaire") {
-    const sousTotal = calcPanier().stTotal;
+    // v325 : seuil de 20 € calculé HORS vide dressing (et hors dépôt-vente, retours, bons)
+    const sousTotal = (STATE.panier||[]).filter(x => !x.avoirId && !x.retour && !(typeof estVideDressingMagasin==="function" && estVideDressingMagasin(x)) && !(typeof estLigneDepot==="function" && estLigneDepot(x)))
+      .reduce((t,x) => t + (parseFloat(x.price)||0)*(x.qty||1), 0);
     if(sousTotal < 20) {
       const nomBon = avoir.typeAvoir==="bienvenue" ? "Le bon de bienvenue" : "Le bon anniversaire";
-      alert("⚠️ "+nomBon+" n'est utilisable qu'à partir de 20€ d'achat (panier actuel : "+eur(sousTotal)+").");
+      alert("⚠️ "+nomBon+" : 5 € offerts dès 20 € d'achat, hors vide dressing (articles concernés dans le panier : "+eur(sousTotal)+").");
       return;
     }
   }
@@ -12431,7 +12433,7 @@ window.saveClient = () => {
       envoyerEmailBienvenue(newClient, codeBienvenue, expBienvenue.toLocaleDateString("fr-FR"));
     }
     alert(`✅ Client créé !
-${STATE.client?.id===newClient.id?"🔗 Rattaché(e) directement à la vente en cours.\n":""}🎁 Bon de bienvenue de 5€ généré (valable 3 mois).
+${STATE.client?.id===newClient.id?"🔗 Rattaché(e) directement à la vente en cours.\n":""}🎁 Bon de bienvenue de 5€ généré (valable 3 mois, dès 20 € d'achat hors vide dressing).
 ${f.email?"📧 Email de bienvenue envoyé !":"Renseignez l'email pour envoyer le bon par email."}`);
   }
 };
