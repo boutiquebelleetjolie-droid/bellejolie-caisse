@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v332";
+const APP_VERSION = "v333";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -14629,8 +14629,10 @@ function ventesArtisans(debut, fin) {
     if(!venteCompteArtisan(v)) return;
     const d = dateLocaleStr(new Date(v.date)); if(d<debut || d>fin) return;
     const tx = STATE.commissionArtisan ?? 20;
-    lignesArtisanVente(v, prodMap).forEach(l => lignes.push({date:v.date, venteId:v.id, lid:(l.i.prodIdOriginal||l.i.id), artisan:l.artisan, article:l.i.name||l.p.name, qty:l.qty, montant:Math.round(l.montant*100)/100, com:commissionLigneArtisan(l.p, l.qty, l.montant, tx, v.date, l.i), retour:false, annuleeCompta:!!v.annulee}));
-    retoursArtisanSansTicket(v, prodMap, ids).forEach(l => lignes.push({date:v.date, venteId:v.id, lid:(l.i.prodIdOriginal||l.i.id), artisan:l.artisan, article:l.i.name||l.p.name, qty:l.qty, montant:Math.round(l.montant*100)/100, com:commissionLigneArtisan(l.p, l.qty, l.montant, tx, v.date, l.i), retour:true}));
+    // v333 : une vente de l'AUTRE boutique n'est comptée que si l'artisan est connu (sinon c'est l'autre boutique qui fait foi)
+    const autre = !vus.has(v.id), okL = l => !autre || (l.p && l.p.id) || String(l.i.nomArtisan||"").trim();
+    lignesArtisanVente(v, prodMap).filter(okL).forEach(l => lignes.push({date:v.date, venteId:v.id, lid:(l.i.prodIdOriginal||l.i.id), artisan:l.artisan, article:l.i.name||l.p.name, qty:l.qty, montant:Math.round(l.montant*100)/100, com:commissionLigneArtisan(l.p, l.qty, l.montant, tx, v.date, l.i), retour:false, annuleeCompta:!!v.annulee}));
+    retoursArtisanSansTicket(v, prodMap, ids).filter(okL).forEach(l => lignes.push({date:v.date, venteId:v.id, lid:(l.i.prodIdOriginal||l.i.id), artisan:l.artisan, article:l.i.name||l.p.name, qty:l.qty, montant:Math.round(l.montant*100)/100, com:commissionLigneArtisan(l.p, l.qty, l.montant, tx, v.date, l.i), retour:true}));
   });
   return lignes.sort((a,b)=>new Date(a.date)-new Date(b.date));
 }
