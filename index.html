@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v328";
+const APP_VERSION = "v329";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -14629,8 +14629,8 @@ function ventesArtisans(debut, fin) {
     if(!venteCompteArtisan(v)) return;
     const d = dateLocaleStr(new Date(v.date)); if(d<debut || d>fin) return;
     const tx = STATE.commissionArtisan ?? 20;
-    lignesArtisanVente(v, prodMap).forEach(l => lignes.push({date:v.date, venteId:v.id, artisan:l.artisan, article:l.i.name||l.p.name, qty:l.qty, montant:Math.round(l.montant*100)/100, com:commissionLigneArtisan(l.p, l.qty, l.montant, tx, v.date, l.i), retour:false, annuleeCompta:!!v.annulee}));
-    retoursArtisanSansTicket(v, prodMap, ids).forEach(l => lignes.push({date:v.date, venteId:v.id, artisan:l.artisan, article:l.i.name||l.p.name, qty:l.qty, montant:Math.round(l.montant*100)/100, com:commissionLigneArtisan(l.p, l.qty, l.montant, tx, v.date, l.i), retour:true}));
+    lignesArtisanVente(v, prodMap).forEach(l => lignes.push({date:v.date, venteId:v.id, lid:(l.i.prodIdOriginal||l.i.id), artisan:l.artisan, article:l.i.name||l.p.name, qty:l.qty, montant:Math.round(l.montant*100)/100, com:commissionLigneArtisan(l.p, l.qty, l.montant, tx, v.date, l.i), retour:false, annuleeCompta:!!v.annulee}));
+    retoursArtisanSansTicket(v, prodMap, ids).forEach(l => lignes.push({date:v.date, venteId:v.id, lid:(l.i.prodIdOriginal||l.i.id), artisan:l.artisan, article:l.i.name||l.p.name, qty:l.qty, montant:Math.round(l.montant*100)/100, com:commissionLigneArtisan(l.p, l.qty, l.montant, tx, v.date, l.i), retour:true}));
   });
   return lignes.sort((a,b)=>new Date(a.date)-new Date(b.date));
 }
@@ -14672,6 +14672,23 @@ function infosLegalesBoutique(demander) {
   }
   return inf;
 }
+// v329 : attribuer après coup une vente « Artisan non renseigné » au bon artisan
+window.attribuerArtisanVente = (venteId, lid) => {
+  const v = (STATE.ventes||[]).find(x=>x.id===venteId);
+  if(!v) { alert("Cette vente a été faite dans l'autre boutique : ouvre la caisse de cette boutique pour l'attribuer."); return; }
+  const connus = [...new Set((STATE.products||[]).filter(p=>p.artisanat && String(p.nomArtisan||"").trim()).map(p=>p.nomArtisan.trim()))].sort();
+  const nom = prompt("Nom de l'artisan pour cette vente :"+(connus.length?"\n\nArtisans connus : "+connus.join(", "):""), connus[0]||"");
+  if(!nom || !nom.trim()) return;
+  const maint = new Date().toISOString();
+  STATE.ventes = STATE.ventes.map(x => x.id!==venteId ? x : {...x, majLe: maint, panier: (x.panier||[]).map(i => (i.prodIdOriginal||i.id)===lid ? {...i, nomArtisan: nom.trim(), artisanat: true} : i)});
+  const p = (STATE.products||[]).find(q => q.id===lid);
+  if(p && !String(p.nomArtisan||"").trim() && confirm("Mettre aussi « "+nom.trim()+" » sur la fiche de l'article « "+p.name+" » ?")) {
+    STATE.products = STATE.products.map(q => q.id===lid ? {...q, nomArtisan: nom.trim(), majLe: maint} : q); lsSet("bj_products", STATE.products);
+  }
+  lsSet("bj_ventes", STATE.ventes);
+  try { journaliserVentes([STATE.ventes.find(x=>x.id===venteId)]); } catch(e) {}
+  render();
+};
 // v315 : coordonnées de chaque artisan (reprises sur la facture de commission)
 const ARTISANS_INFOS_DEFAUT = {
   "saby love couture": {raison:"Sabrina Deghaye EI — Saby Love Couture", adresse:"8 rue du 17 Août 1944, 28700 Denonville", siret:"92059589900013", email:"sabylovecouture@gmail.com", tel:"06 27 53 57 24"},
@@ -14766,6 +14783,10 @@ function renderBilanArtisans() {
         <td style="padding:6px;text-align:right;color:#3b6d11;">${eur(a.com||0)}</td><td style="padding:6px;text-align:right;color:#993556;font-weight:600;">${eur(a.ca-(a.com||0))}</td>
         <td style="padding:6px;text-align:right;white-space:nowrap;">${per==="mois"?`<button onclick="imprimerFactureCommission(this.dataset.a)" data-a="${n.replace(/"/g,"&quot;")}" title="Facture de ta commission (mandat)" style="background:none;border:1px solid #b9dca0;color:#3b6d11;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;margin-right:4px;">🧾 Facture</button>`:""}<button onclick="imprimerReleveArtisan(this.dataset.a)" data-a="${n.replace(/"/g,"&quot;")}" style="background:none;border:1px solid #d9c2ee;color:#6a3d9a;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;">🖨️ Relevé</button><button onclick="editerInfosArtisan(this.dataset.a)" data-a="${n.replace(/"/g,"&quot;")}" title="Adresse, SIRET, e-mail de l'artisan (pour les factures)" style="background:none;border:1px solid #ddd;color:#555;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;margin-left:4px;">${infosArtisan(n).siret?"📇":"📇 ⚠️"}</button></td></tr>
         ${STATE._artOuvert===n?`<tr><td colspan="6" style="padding:4px 6px 10px 22px;background:#faf6fd;">
+          ${n==="Artisan non renseigné" ? `<div style="font-size:12px;color:#854f0b;margin-bottom:6px;">Ces ventes sont des articles cochés « artisan » mais sans nom d'artisan. Attribue chaque vente au bon artisan :</div>`
+            + lignes.filter(l=>l.artisan===n && !l.retour).map(l=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;padding:4px 0;border-bottom:0.5px dashed #e6d8f2;">
+              <span>${new Date(l.date).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})} · ${l.article} · ${eur(l.montant)}</span>
+              <button onclick="attribuerArtisanVente('${l.venteId}','${String(l.lid).replace(/'/g,"")}')" style="background:#fff;border:1px solid #6a3d9a;color:#6a3d9a;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;white-space:nowrap;">🏷️ Attribuer</button></div>`).join("") : ""}
           ${articlesDe(n).length?articlesDe(n).map(p=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-bottom:0.5px dashed #e6d8f2;">
             <span>${p.name} · ${eur(p.price||0)}</span><span style="color:#666;white-space:nowrap;">stock ${p.stock||0} · <strong style="color:#6a3d9a;">${vendusParArticle[p.name]||0} vendu${(vendusParArticle[p.name]||0)>1?"s":""}</strong></span></div>`).join(""):`<div style="font-size:12px;color:#aaa;">Aucun article en stock pour cet artisan.</div>`}
         </td></tr>`:""}`).join("")}</tbody>
