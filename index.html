@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v334";
+const APP_VERSION = "v335";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -14813,6 +14813,12 @@ function renderBilanArtisans() {
             + lignes.filter(l=>l.artisan===n && !l.retour).map(l=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;padding:4px 0;border-bottom:0.5px dashed #e6d8f2;">
               <span>${new Date(l.date).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})} · <a href="#" onclick="event.preventDefault();ouvrirFicheArticleVendu(this.dataset.id,this.dataset.n)" data-id="${String(l.lid).replace(/"/g,"")}" data-n="${String(l.article).replace(/"/g,"&quot;")}" style="color:#6a3d9a;text-decoration:underline;" title="Modifier la fiche de l'article">${l.article} ✏️</a> · ${eur(l.montant)}</span>
               <span style="display:flex;gap:4px;"><button onclick="retirerDesArtisans('${l.venteId}','${String(l.lid).replace(/'/g,"")}')" title="Ce n'était pas un article d'artisan : la vente reste dans la caisse, mais compte comme un article de la boutique" style="background:#fff;border:1px solid #c62828;color:#c62828;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;white-space:nowrap;">✖ Pas un artisan</button><button onclick="attribuerArtisanVente('${l.venteId}','${String(l.lid).replace(/'/g,"")}')" style="background:#fff;border:1px solid #6a3d9a;color:#6a3d9a;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;white-space:nowrap;">🏷️ Attribuer</button></span></div>`).join("") : ""}
+          ${(()=>{ const idsIci = new Set((STATE.ventes||[]).map(v=>v.id)); const ailleurs = lignes.filter(l=>l.artisan===n && !idsIci.has(l.venteId) && !l.retour);
+            if(!ailleurs.length || n==="Artisan non renseigné") return "";
+            const nomA = ((BOUTIQUES.find(b=>b.id!==BOUTIQUE_ID_ACTUEL)||{}).nom||"l'autre boutique").replace(/^Belle & Jolie — /,"");
+            return `<div style="font-size:11px;color:#6a3d9a;font-weight:600;margin:2px 0 4px;">Vendus à ${nomA} (${ailleurs.reduce((t,l)=>t+l.qty,0)}) — stock géré dans la caisse de ${nomA}</div>`
+              + ailleurs.map(l=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-bottom:0.5px dashed #e6d8f2;color:#555;"><span>${new Date(l.date).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})} · ${l.article}${l.qty>1?" × "+l.qty:""}</span><span>${eur(l.montant)}</span></div>`).join("")
+              + `<div style="font-size:11px;color:#6a3d9a;font-weight:600;margin:8px 0 4px;">Articles en stock ici</div>`; })()}
           ${articlesDe(n).length?articlesDe(n).map(p=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-bottom:0.5px dashed #e6d8f2;">
             <span><a href="#" onclick="event.preventDefault();openProdModal('${p.id}')" style="color:#6a3d9a;text-decoration:underline;" title="Modifier la fiche de l'article">${p.name} ✏️</a> · ${eur(p.price||0)}</span><span style="color:#666;white-space:nowrap;">stock ${p.stock||0} · <strong style="color:#6a3d9a;">${vendusParArticle[p.name]||0} vendu${(vendusParArticle[p.name]||0)>1?"s":""}</strong></span></div>`).join(""):`<div style="font-size:12px;color:#aaa;">Aucun article en stock pour cet artisan.</div>`}
         </td></tr>`:""}`).join("")}</tbody>
