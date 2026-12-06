@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v333";
+const APP_VERSION = "v334";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -14427,7 +14427,9 @@ function commissionLigneArtisan(p, qty, montant, taux, dateVente, ligne) {
   const f = parseFloat(p && p.commissionFixe);
   if(f>0 && (!p.commissionFixeDepuis || dateLocaleStr(new Date(dateVente)) >= p.commissionFixeDepuis)) {
     const tailleLot = ligne && ligne.formuleChoisie && (ligne.qty||1) > 1 ? (ligne.qty||1) : 1;
-    return f * qty / tailleLot;
+    const com = f * qty / tailleLot;
+    // v334 : une commission fixe plus grande que le prix de vente est une erreur de saisie (ex. « 20 » mis pour 20 %) → on applique le taux en %
+    if(com < montant) return com;
   }
   return montant * taux / 100;
 }
@@ -14618,13 +14620,14 @@ window.decalerPeriodeArtisans = (sens) => {
   if(per==="jour") ref.setDate(ref.getDate()+sens); else if(per==="semaine") ref.setDate(ref.getDate()+7*sens); else ref.setMonth(ref.getMonth()+sens, 1);
   STATE.artRef = dateLocaleStr(ref); render();
 };
-function ventesArtisans(debut, fin) {
+function ventesArtisans(debut, fin, portee) {
+  portee = portee || "global";
   const prodMap = {}; (STATE.products||[]).forEach(p=>prodMap[p.id]=p);
   const ids = idsVentesValides();
   const lignes = [];
   // v317 : ventes des DEUX boutiques (un seul relevé / une seule facture par artisan et par mois)
   const vus = new Set((STATE.ventes||[]).map(v=>v.id));
-  const toutes = [...(STATE.ventes||[]), ...((typeof VENTES_AUTRES!=="undefined"?VENTES_AUTRES:[])||[]).filter(v => v && !vus.has(v.id))];
+  const toutes = [...(STATE.ventes||[]), ...(portee==="boutique" ? [] : ((typeof VENTES_AUTRES!=="undefined"?VENTES_AUTRES:[])||[]).filter(v => v && !vus.has(v.id)))];
   toutes.forEach(v => {
     if(!venteCompteArtisan(v)) return;
     const d = dateLocaleStr(new Date(v.date)); if(d<debut || d>fin) return;
@@ -14767,7 +14770,7 @@ function renderBilanArtisans() {
   if(!(STATE.products||[]).some(p=>p.artisanat)) return "";
   const {debut, fin, libelle, per} = periodeArtisans();
   const taux = STATE.commissionArtisan ?? 20;
-  const lignes = ventesArtisans(debut, fin);
+  const lignes = ventesArtisans(debut, fin, STATE.artPortee||"global");
   const parA = {};
   lignes.forEach(l => { const a = parA[l.artisan] = parA[l.artisan] || {qty:0, ca:0, com:0}; a.qty += l.qty; a.ca += l.montant; a.com += (l.com||0); });
   // Artisans actifs (articles non retirés) ; un artisan arrêté n'apparaît plus que s'il a des ventes sur la période
@@ -14786,6 +14789,9 @@ function renderBilanArtisans() {
       <div style="font-weight:600;font-size:14px;">🎨 Artisans — dépôt</div>
       <div style="display:flex;gap:4px;">${btn("jour","Jour")}${btn("semaine","Semaine")}${btn("mois","Mois")}</div>
     </div>
+    ${BOUTIQUES.length>1 ? (()=>{ const pt = STATE.artPortee||"global", ici = ((BOUTIQUES.find(b=>b.id===BOUTIQUE_ID_ACTUEL)||{}).nom||"Cette boutique").replace(/^Belle & Jolie — /,"");
+      const b2 = (k,l) => `<button onclick="STATE.artPortee='${k}';render()" style="padding:5px 12px;border-radius:7px;border:none;cursor:pointer;font-size:12px;background:${pt===k?'#993556':'#fbeaf0'};color:${pt===k?'#fff':'#993556'};">${l}</button>`;
+      return `<div style="display:flex;gap:4px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">${b2("global","🏬🏬 Les deux boutiques")}${b2("boutique","📍 "+ici+" seulement")}<span style="font-size:11px;color:#888;">${pt==="global"?"Relevés et factures : toujours les deux boutiques.":"Vue de cette boutique (pour suivre ses ventes)."}</span></div>`; })() : ""}
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
       <button onclick="decalerPeriodeArtisans(-1)" style="background:none;border:1px solid #ddd;border-radius:7px;padding:4px 10px;cursor:pointer;">◀</button>
       <div style="font-size:13px;font-weight:500;text-transform:capitalize;text-align:center;">${libelle}</div>
