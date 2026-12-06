@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v327";
+const APP_VERSION = "v328";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -8307,6 +8307,15 @@ window.openPayModal = () => {
 };
 
 window.validerPaiement = () => {
+  // v328 : anti double-encaissement (double appui sur « Encaisser ») : même panier, même cliente, moins de 20 s → bloqué
+  { const sig = JSON.stringify([(STATE.client&&STATE.client.id)||"", (STATE.panier||[]).map(l=>[l.id,l.qty,l.price,l.taille||"",l.couleur||"",l.avoirId||""])]);
+    const d = window._dernierEncaissement;
+    if(window._encaissementEnCours) return;
+    if(d && d.sig===sig && Date.now()-d.t < 20000 && (STATE.panier||[]).length) {
+      if(!confirm("⚠️ Ce même panier vient d'être encaissé il y a quelques secondes.\n\nL'encaisser une 2ᵉ fois ?")) return;
+    }
+    window._encaissementEnCours = true; setTimeout(()=>{ window._encaissementEnCours = false; }, 2500);
+    window._dernierEncaissement = {sig, t: Date.now()}; }
   // Garde-fou : Dreux n'ouvre que le 25/11/2026 — une vente là-bas avant est presque sûrement une erreur de boutique
   if(BOUTIQUE_ID_ACTUEL==="boutique_2" && new Date() < new Date("2026-11-25T00:00:00") && !window._okVenteMaurepas) {
     if(!confirm("⚠️ Cette caisse est réglée sur DREUX, qui n'est pas encore ouverte.\n\nLes ventes faites ici n'apparaîtront PAS dans le chiffre de Chartres.\n\nAnnuler (recommandé) puis repasser sur Chartres avec le bouton ⇄ en haut ?\n\nOK = encaisser quand même sur Maurepas")) return;
