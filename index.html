@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v337";
+const APP_VERSION = "v338";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -11380,7 +11380,7 @@ ${barreCalageHTML()}  ${etiqHtml}
 // v243 : plus d'agrandissement (il rendait les codes-barres flous → illisibles au scanner), décalage seul
 const CALAGE_IMPRIMANTES = { standard:{x:0, y:0, s:1}, hp:{x:5, y:0, s:1.03} };
 function imprimanteEtiq() {
-  return localStorage.getItem(CLE_IMPRIMANTE_ETIQ) || (BOUTIQUE_ID_ACTUEL==="boutique_2" ? "hp" : "standard");
+  return localStorage.getItem(CLE_IMPRIMANTE_ETIQ) || "standard";
 }
 // v337 : choix d'imprimante mémorisé PAR BOUTIQUE (Chartres a remplacé la HP par une Canon : plus aucun calage)
 const CLE_IMPRIMANTE_ETIQ = "bj_imprimante_etiq_"+BOUTIQUE_ID_ACTUEL;
@@ -11388,6 +11388,11 @@ try { if(!localStorage.getItem("bj_mig_imp337")) {
   if(BOUTIQUE_ID_ACTUEL==="boutique_1") { localStorage.setItem(CLE_IMPRIMANTE_ETIQ,"standard"); localStorage.removeItem("bj_calage_etiq_standard"); }
   else { const old = localStorage.getItem("bj_imprimante_etiq"); if(old && !localStorage.getItem(CLE_IMPRIMANTE_ETIQ)) localStorage.setItem(CLE_IMPRIMANTE_ETIQ, old); }
   localStorage.setItem("bj_mig_imp337","1");
+} } catch(e) {}
+// v338 : c'est DREUX qui a remplacé la HP par une Canon → Dreux repasse en standard, sans calage
+try { if(!localStorage.getItem("bj_mig_imp338")) {
+  if(BOUTIQUE_ID_ACTUEL==="boutique_2") { localStorage.setItem(CLE_IMPRIMANTE_ETIQ,"standard"); localStorage.removeItem("bj_calage_etiq_standard"); }
+  localStorage.setItem("bj_mig_imp338","1");
 } } catch(e) {}
 window.choisirImprimanteEtiq = (v) => { localStorage.setItem(CLE_IMPRIMANTE_ETIQ, v); render(); };
 try { const o = JSON.parse(localStorage.getItem("bj_calage_etiq_hp")||"null"); if(o && o.s && o.s!==1 && !localStorage.getItem("bj_mig_calage243")) localStorage.removeItem("bj_calage_etiq_hp"); localStorage.setItem("bj_mig_calage243","1"); } catch{}
