@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v338";
+const APP_VERSION = "v339";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -10778,7 +10778,8 @@ function renderDuelBoutiques() {
     </div>`; }).join("");
   return `<div style="width:100%;margin:4px 0 8px;"><div style="font-size:12px;font-weight:600;color:#555;margin-bottom:5px;">🏆 Challenge du jour</div><div style="display:flex;gap:8px;flex-wrap:wrap;">${cartes}</div></div>`;
 }
-function peutGererBoutiques() { return !!STATE.vendeur && ["V1","V3"].includes(STATE.vendeur.id); }
+// v339 : Leyna (V6) peut aussi passer d'une boutique à l'autre (transferts de fiches articles)
+function peutGererBoutiques() { return !!STATE.vendeur && ["V1","V3","V6"].includes(STATE.vendeur.id); }
 // v327 : transferts de stock / fiches entre boutiques : Élodie, Sabrina et Leyna
 function peutTransfererStock() { return !!STATE.vendeur && ["V1","V3","V6"].includes(STATE.vendeur.id); }
 function peutGererArtisans() { return !!STATE.vendeur && GESTION_ARTISANS_IDS.includes(STATE.vendeur.id); }
