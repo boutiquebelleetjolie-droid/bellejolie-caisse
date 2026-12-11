@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v341";
+const APP_VERSION = "v342";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3830,6 +3830,7 @@ function renderApp() {
       </div>
       <div style="font-size:12px;color:#888;">${STATE.vendeur.nom}</div>
       ${STATE.vendeur.id==="V1"?`<button onclick="showVendeurSettings()" style="background:none;border:1px solid #ddd;border-radius:6px;padding:3px 8px;font-size:11px;color:#666;">⚙️ PIN</button>`:""}
+      ${STATE.vendeur.id!=="V1"?`<button onclick="setState({showRegistreLecture:true})" title="Registre unique du personnel (à présenter en cas de contrôle)" style="background:none;border:1px solid #ddd;border-radius:6px;padding:3px 8px;font-size:11px;color:#666;">📋 Registre</button>`:""}
       ${STATE.vendeur.id==="V1"?`<button onclick="setState({showRegistrePersonnel:true})" style="background:none;border:1px solid #ddd;border-radius:6px;padding:3px 8px;font-size:11px;color:#666;">👥 Personnel</button>`:""}
       ${(peutGererBoutiques()||peutBasculerPonctuel())&&BOUTIQUES.length>1
         ? `<span style="background:${BOUTIQUE_ID_ACTUEL==="boutique_1"?"#993556":"#185fa5"};color:#fff;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:700;">📍 ${boutiqueActuelle().nom.replace("Belle & Jolie — ","").toUpperCase()}</span>
@@ -3872,6 +3873,7 @@ function renderApp() {
   ${STATE.showDefectueux   ? renderDefectueuxModal() : ""}
   ${STATE.showHistoriqueArticle ? renderHistoriqueArticleModal() : ""}
   ${STATE.showRegistrePersonnel ? renderRegistrePersonnelModal() : ""}
+  ${STATE.showRegistreLecture ? renderRegistreLectureModal() : ""}
   ${STATE.showFusionArticles ? renderFusionArticlesModal() : ""}
   ${STATE.showVueBoutiques ? renderVueBoutiquesModal() : ""}
   ${STATE.showStockAutreBoutique ? renderStockAutreBoutiqueModal() : ""}
@@ -15779,7 +15781,8 @@ function renderRegistrePersonnelModal() {
           </div>
         </div>
         ` : `
-        <button onclick="ouvrirFormSalarie()" class="btn-primary" style="width:100%;margin-bottom:14px;">+ Ajouter un(e) salarié(e)</button>
+        <button onclick="ouvrirFormSalarie()" class="btn-primary" style="width:100%;margin-bottom:8px;">+ Ajouter un(e) salarié(e)</button>
+        <button onclick="imprimerRegistrePersonnel()" class="btn-ghost" style="width:100%;margin-bottom:14px;">🖨️ Imprimer le registre (version contrôle)</button>
         `}
 
         ${liste.length===0?`<div style="text-align:center;color:#aaa;padding:20px 0;">Aucun salarié enregistré.</div>`:`
@@ -15824,6 +15827,54 @@ function renderRegistrePersonnelModal() {
   </div>`;
 }
 
+// v342 : registre unique du personnel en LECTURE SEULE pour toute l'équipe (contrôle en l'absence de la gérante)
+// Uniquement les mentions légales : jamais d'adresse, d'e-mail, de n° de sécurité sociale ni de visite médicale.
+function lignesRegistreLegal() {
+  const fd = iso => iso ? new Date(iso).toLocaleDateString("fr-FR") : "";
+  const tri = (STATE.registrePersonnel||[]).slice().sort((a,b)=>(a.entree||"").localeCompare(b.entree||""));
+  const map = x => ({ nom:(x.nom||"").toUpperCase()+" "+(x.prenom||""), nat:x.nationalite||"", naiss:fd(x.naissance), sexe:x.sexe||"",
+    emploi:x.emploi||"", contrat:x.contrat||"", entree:fd(x.entree), sortie:fd(x.sortie), titre:x.titre||"" });
+  return { salaries: tri.filter(x=>x.contrat!=="Stage").map(map), stagiaires: tri.filter(x=>x.contrat==="Stage").map(map) };
+}
+function tableRegistreHTML(l, stage, impr) {
+  const th = impr ? 'style="border:1px solid #999;padding:5px;background:#eee;font-size:11px;text-align:left;"' : 'style="text-align:left;padding:6px;color:#888;font-weight:500;font-size:11px;border-bottom:1px solid #eee;"';
+  const td = impr ? 'style="border:1px solid #999;padding:5px;font-size:11px;"' : 'style="padding:6px;font-size:12px;border-bottom:1px solid #f3eef0;"';
+  const cols = stage ? ["Nom Prénom","Nationalité","Naissance","Sexe","Formation / poste","Arrivée","Départ"] : ["Nom Prénom","Nationalité","Naissance","Sexe","Emploi / qualification","Contrat","Entrée","Sortie","Titre de travail"];
+  if(!l.length) return `<div style="color:#999;font-size:12px;padding:8px 0;">Aucun${stage?" stagiaire":" salarié"}.</div>`;
+  return `<table style="width:100%;border-collapse:collapse;"><thead><tr>${cols.map(c=>`<th ${th}>${c}</th>`).join("")}</tr></thead><tbody>${l.map((x,i)=>`<tr>${
+    (stage ? [x.nom,x.nat,x.naiss,x.sexe,x.emploi,x.entree,x.sortie] : [x.nom,x.nat,x.naiss,x.sexe,x.emploi,x.contrat,x.entree,x.sortie,x.titre]).map(v=>`<td ${td}>${v||"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+function renderRegistreLectureModal() {
+  const r = lignesRegistreLegal();
+  return `<div class="modal-bg" onclick="if(event.target===this)setState({showRegistreLecture:false})">
+    <div class="modal" style="max-width:760px;">
+      <div class="modal-header"><span style="font-weight:500;">📋 Registre unique du personnel — ${boutiqueActuelle().nom.replace(/^Belle & Jolie — /,"")}</span><button onclick="setState({showRegistreLecture:false})" style="background:none;border:none;font-size:24px;color:#aaa;">×</button></div>
+      <div class="modal-body">
+        <div style="background:#eef4fd;border-radius:8px;padding:8px 12px;font-size:12px;color:#185fa5;margin-bottom:12px;">ℹ️ À présenter en cas de contrôle (inspection du travail…). Consultation uniquement : seule la gérante peut le modifier.</div>
+        <div style="font-weight:600;font-size:13px;margin:6px 0;">Salariés (ordre des embauches)</div>
+        <div style="overflow-x:auto;">${tableRegistreHTML(r.salaries,false,false)}</div>
+        <div style="font-weight:600;font-size:13px;margin:14px 0 6px;">Stagiaires (ordre d'arrivée)</div>
+        <div style="overflow-x:auto;">${tableRegistreHTML(r.stagiaires,true,false)}</div>
+        <button onclick="imprimerRegistrePersonnel()" class="btn-primary" style="width:100%;margin-top:14px;">🖨️ Imprimer le registre</button>
+      </div>
+    </div>
+  </div>`;
+}
+window.imprimerRegistrePersonnel = () => {
+  const r = lignesRegistreLegal(), b = boutiqueActuelle().nom.replace(/^Belle & Jolie — /,"");
+  const adr = (typeof ADRESSES_BOUTIQUES!=="undefined" && (ADRESSES_BOUTIQUES.find(a=>a.ville===boutiqueActuelle().nom) || ADRESSES_BOUTIQUES[BOUTIQUE_ID_ACTUEL==="boutique_2"?1:0])) || null;
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Registre unique du personnel</title>
+  <style>body{font-family:Arial,sans-serif;margin:12mm;color:#000}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:16px 0 6px}.s{font-size:11px;color:#333}@page{size:A4 landscape;margin:10mm}</style></head><body>
+  <h1>Registre unique du personnel</h1>
+  <div class="s">SASU BELLE&amp;JOLIE — SIRET siège 107 298 093 00017 — Établissement : ${b}${adr&&adr.adresse?" — "+adr.adresse:""}</div>
+  <div class="s">Édité le ${new Date().toLocaleDateString("fr-FR")} à ${new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</div>
+  <h2>Salariés (dans l'ordre des embauches)</h2>${tableRegistreHTML(r.salaries,false,true)}
+  <h2>Stagiaires (dans l'ordre d'arrivée)</h2>${tableRegistreHTML(r.stagiaires,true,true)}
+  <script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`;
+  const w = window.open("", "_blank");
+  if(!w) { alert("⚠️ La fenêtre d'impression a été bloquée : autorise les fenêtres pop-up pour la caisse."); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+};
 window.ouvrirFormSalarie = (id) => {
   const s = id ? (STATE.registrePersonnel||[]).find(x=>x.id===id) : null;
   STATE.editSalarieId = id || null;
