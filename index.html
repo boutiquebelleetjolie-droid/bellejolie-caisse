@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v339";
+const APP_VERSION = "v340";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -10636,6 +10636,42 @@ async function renommerDansAutreBoutique(p, nouveauNom) {
   await _fbDb.collection("bellejolie").doc(cle).set({value:nl, maj:maint, device: DEVICE_ID+"@"+BOUTIQUE_ID_ACTUEL});
   try { if(typeof toast==="function") toast("✅ Nom mis à jour aussi à "+bDest.nom); } catch(e) {}
 }
+// v340 : toute modification de fiche (prix, marque, catégorie, nom, tailles…) est reportée sur la fiche jumelle
+// de l'autre boutique. Seuls les champs réellement modifiés sont envoyés ; le stock de l'autre boutique n'est JAMAIS touché.
+if(typeof window.toast!=="function") window.toast = (msg) => { try { const d=document.createElement("div"); d.textContent=msg;
+  d.style.cssText="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;z-index:99999;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:90vw;text-align:center;";
+  document.body.appendChild(d); setTimeout(()=>{ d.style.transition="opacity .5s"; d.style.opacity="0"; setTimeout(()=>d.remove(),600); }, 3500); } catch(e) {} };
+const CHAMPS_FICHE_SYNC = ["name","marque","category","price","prixLibre","formulePrix","prixAchat","ref","barcode","grandeTaille","octobreRose",
+  "artisanat","nomArtisan","commissionFixe","commissionFixeDepuis","videDressing","prixAvantVD","prixVD"];
+async function synchroFicheAutreBoutique(avant, apres) {
+  const bDest = (typeof BOUTIQUES!=="undefined") && BOUTIQUES.find(b=>b.id!==BOUTIQUE_ID_ACTUEL);
+  if(!bDest || !_fbDb || !avant || !apres) return;
+  const js = v => JSON.stringify(v==null||v===""?null:v);
+  const diff = {}; CHAMPS_FICHE_SYNC.forEach(k => { if(js(avant[k])!==js(apres[k])) diff[k] = apres[k]; });
+  const nvT = (apres.tailles||[]).filter(t=>!(avant.tailles||[]).includes(t)), nvC = (apres.couleurs||[]).filter(c=>!(avant.couleurs||[]).includes(c));
+  if(!Object.keys(diff).length && !nvT.length && !nvC.length) return;
+  const cle = cleFirestorePour(bDest.id, "bj_products");
+  const doc = await _fbDb.collection("bellejolie").doc(cle).get();
+  if(!doc.exists) return;
+  const liste = doc.data().value||[], maint = new Date().toISOString();
+  const memes = x => x.id===avant.id || (avant.ref && x.ref===avant.ref) || (avant.barcode && x.barcode===avant.barcode) || (x.copieDe && x.copieDe.id===avant.id) || (avant.copieDe && avant.copieDe.id===x.id);
+  let n = 0;
+  const nl = liste.map(x => {
+    if(!memes(x)) return x; n++;
+    const y = {...x, ...diff, majLe:maint};
+    if(nvT.length || nvC.length) { // nouvelles tailles/couleurs : ajoutées là-bas avec un stock à 0 (rien n'est retiré)
+      y.tailles = [...new Set([...(x.tailles||[]), ...nvT])]; y.couleurs = [...new Set([...(x.couleurs||[]), ...nvC])];
+      const sv = {...(x.stockVariantes||{})}, bv = {...(x.barcodeVariantes||{})};
+      (y.tailles.length?y.tailles:[""]).forEach(t => (y.couleurs.length?y.couleurs:[""]).forEach(c => { const k=(t||"_")+"_"+(c||"_");
+        if(!(k in sv) && Object.keys(x.stockVariantes||{}).length) sv[k]=0; if(!bv[k]) bv[k] = (apres.barcodeVariantes||{})[k] || genBC(); }));
+      y.stockVariantes = sv; y.barcodeVariantes = bv;
+    }
+    return y;
+  });
+  if(!n) return;
+  await _fbDb.collection("bellejolie").doc(cle).set({value:nl, maj:maint, device: DEVICE_ID+"@"+BOUTIQUE_ID_ACTUEL});
+  try { if(typeof toast==="function") toast("✅ Fiche mise à jour aussi à "+bDest.nom.replace(/^Belle & Jolie — /,"")); } catch(e) {}
+}
 // v298 : « vide dressing » pour un article du magasin : nouveau prix, ancien prix gardé (barré sur l'étiquette), hors Black Friday
 window.basculerVideDressingFiche = (on) => {
   const f = STATE.prodForm; if(!f) return;
@@ -10732,7 +10768,7 @@ window.saveProd = () => {
   if(STATE.editProdId) {
     // v274 : nom (dénomination) changé → même changement sur la fiche jumelle de l'autre boutique
     try { const avant = (STATE.products||[]).find(x=>x.id===STATE.editProdId);
-      if(avant && prod.name && avant.name !== prod.name) renommerDansAutreBoutique(avant, prod.name).catch(e=>console.error(e)); } catch(e) { console.error(e); }
+      if(avant) synchroFicheAutreBoutique(avant, prod).catch(e=>{ console.error(e); try { toast("⚠️ Fiche non mise à jour dans l'autre boutique (connexion)"); } catch(_){} }); } catch(e) { console.error(e); }
     STATE.products = STATE.products.map(p=>p.id===STATE.editProdId?{...p, ...prod, ...((stockAugmente || (p.copieDe && !(p.etiqImpLe||"").startsWith(dateLocaleStr()) && !(p.dateEtiqJour||"").startsWith(dateLocaleStr()))) ? {dateEtiqJour:new Date().toISOString()} : {})}:p); // garde les infos propres à l'article (dépôt-vente, etc.) — v266 : article transféré modifié ou stock augmenté = « article du jour » pour les étiquettes
   } else {
     STATE.products = [...STATE.products, prod];
