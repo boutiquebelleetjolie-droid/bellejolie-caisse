@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v342";
+const APP_VERSION = "v343";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3348,6 +3348,30 @@ setTimeout(() => {
   } catch(e) { console.error(e); }
 }, 12000);
 
+// v343 : article de dépôt vendu mais absent de la liste de son dépôt → on le rattache à son dépôt
+// (par le dépôt noté sur l'article ou la ligne du ticket, sinon par la déposante)
+function rattacherVentesDepotOrphelines() {
+  try {
+    const lots = (STATE.depotsVente||[]).filter(l=>!l.supprime); if(!lots.length) return 0;
+    const dansUnLot = new Set(); lots.forEach(l => (l.articleIds||[]).forEach(id => dansUnLot.add(id)));
+    const ajout = {}; let n = 0;
+    (STATE.ventes||[]).forEach(v => { if(v.annulee || v.test) return;
+      (v.panier||[]).forEach(i => { if(i.retour || !estLigneDepot(i) && !(STATE.products||[]).some(p=>p.id===(i.prodIdOriginal||i.id) && p.depotVente)) return;
+        const pid = i.prodIdOriginal || i.id; if(!pid || dansUnLot.has(pid)) return;
+        const p = (STATE.products||[]).find(x=>x.id===pid) || {};
+        let lot = lots.find(l => l.id===(i.depotLotId||p.depotLotId));
+        if(!lot) { const nom = normStr(((p.depotClientPrenom||i.depotClientPrenom||"")+" "+(p.depotClientNom||i.depotClientNom||"")).trim());
+          if(nom) { const c = lots.filter(l => normStr(((l.clientPrenom||"")+" "+(l.clientNom||"")).trim())===nom && (!l.dateDepot || l.dateDepot <= String(v.date).slice(0,10)))
+            .sort((a,b)=>String(b.dateDepot).localeCompare(String(a.dateDepot))); lot = c[0]; } }
+        if(!lot) return;
+        (ajout[lot.id] = ajout[lot.id] || new Set()).add(pid); dansUnLot.add(pid); n++; }); });
+    if(n) { STATE.depotsVente = (STATE.depotsVente||[]).map(l => ajout[l.id] ? {...l, articleIds:[...new Set([...(l.articleIds||[]), ...ajout[l.id]])]} : l);
+      lsSet("bj_depots_vente", STATE.depotsVente); console.log("Ventes de dépôt rattachées :", n); }
+    return n;
+  } catch(e) { console.error(e); return 0; }
+}
+setTimeout(() => { if(rattacherVentesDepotOrphelines()) render(); }, 16000);
+
 // 20/10/2026 : articles de dépôt modifiés avec ✏️ qui avaient perdu leur marque « dépôt-vente » → réparés
 setTimeout(() => {
   try {
@@ -3556,6 +3580,14 @@ function renderBilanDepotVente() {
   // Tous les articles connus (y compris retirés : on garde leur identifiant dans le lot)
   const parDeposante = {}, parVendeuse = {}, ventes = [];
   let deposes = 0, enVente = 0, retires = 0;
+  const idsDesLots = new Set(); lots.forEach(l => (l.articleIds||[]).forEach(id => idsDesLots.add(id)));
+  // v343 : ventes d'articles de dépôt qui ne sont dans aucun dépôt de cette boutique → affichées quand même, signalées
+  (STATE.ventes||[]).forEach(v => { if(v.annulee || v.test || !dansPeriode(v.date)) return;
+    (v.panier||[]).forEach(i => { if(i.retour) return; const pid = i.prodIdOriginal || i.id; const p = (STATE.products||[]).find(x=>x.id===pid);
+      if(!(estLigneDepot(i) || p?.depotVente) || idsDesLots.has(pid)) return;
+      const info = getVenteInfoArticleDepot(pid); if(!info.vendu || info.venteId!==v.id) return;
+      const nom = (((p?.depotClientPrenom||i.depotClientPrenom||"")+" "+(p?.depotClientNom||i.depotClientNom||"")).trim()) || "Déposante inconnue";
+      ventes.push({date:info.date, article:(p?.name||i.name||"(article)")+" ⚠️", marque:p?marqueDepot(p):"", deposante:nom+" (dépôt introuvable)", vendeuse:info.vendeur, montant:info.montant, paye:info.paye??info.montant, venteId:info.venteId, orphelin:true}); }); });
   lots.forEach(lot => {
     const nom = ((lot.clientPrenom||"")+" "+(lot.clientNom||"")).trim()||"—";
     const k = lot.clientId || nom;
