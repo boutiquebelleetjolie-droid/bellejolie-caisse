@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v343";
+const APP_VERSION = "v344";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -5306,6 +5306,7 @@ function calcPanier() {
   let stTotal = 0;
   let stTotalSansRemise = 0; // base pour la fidélité (-20% uniquement sur articles plein tarif)
   let stDepot = 0; // articles en dépôt-vente : exclus des remises globales
+  let stExcluRem = 0; // v344 : sacs et vide dressing du magasin : exclus de la remise sur le panier
   panier.forEach(x=>{
     const aRemiseArt = !x.retour && (parseFloat(x.remise||0)>0 || x._promoAuto);
     // La remise doit s'appliquer aussi sur un retour : on rembourse le prix réellement payé (avec sa remise), pas le plein tarif
@@ -5315,6 +5316,7 @@ function calcPanier() {
     const mt = x.retour ? -puNet*x.qty : puNet*x.qty;
     stTotal += mt;
     if(estLigneDepot(x)) { stDepot += mt; return; }
+    if(!x.retour && (estArticleSac(x) || estVideDressingMagasin(x))) stExcluRem += mt;
     // Exclure les articles déjà en promo de la base fidélité
     if(!x.retour && !aRemiseArt) stTotalSansRemise += puNet*x.qty;
   });
@@ -5361,8 +5363,9 @@ function calcPanier() {
     }
   }
   const stHorsDepot = Math.max(0, stTotal - stDepot);
+  const baseRemPanier = Math.max(0, stHorsDepot - stExcluRem); // v344 : remise panier hors dépôt, sac et vide dressing
   const remGlobal = STATE.remVal
-    ? (STATE.remType==="pct" ? stHorsDepot*(parseFloat(STATE.remVal)/100) : Math.min(parseFloat(STATE.remVal)||0, stHorsDepot))
+    ? (STATE.remType==="pct" ? baseRemPanier*(parseFloat(STATE.remVal)/100) : Math.min(parseFloat(STATE.remVal)||0, baseRemPanier))
     : 0;
   // Fidélité -15%/-20% : seulement sur les articles plein tarif — escalade à -20% après 3 utilisations ou profil gros paniers
   const pct15 = bonFid400Actif ? (fid15Escalade ? 20 : 15) : 0;
@@ -5440,7 +5443,7 @@ function calcPanier() {
   const fidBloqueeBF = fidPctFinal>0 && baseBF>0 && remiseFidMontant<0.005;
 
   const total = stTotal - remGlobal - remiseFidMontant - remiseProgMontant - remiseChaussuresMontant;
-  return {stTotal, stTotalSansRemise, stDepot, stHorsDepot, remGlobal, fidPct, fidPctFinal, remiseFidMontant, fidBloqueeBF, fid20Escalade, fid15Escalade, nbUtilisationsFid20, nbUtilisationsFid15, remiseProgPct, remiseProgMontant, remiseProgPalier, promoChaussuresInfo, remiseChaussuresMontant, total};
+  return {stTotal, stTotalSansRemise, stDepot, stHorsDepot, stExcluRem, baseRemPanier, remGlobal, fidPct, fidPctFinal, remiseFidMontant, fidBloqueeBF, fid20Escalade, fid15Escalade, nbUtilisationsFid20, nbUtilisationsFid15, remiseProgPct, remiseProgMontant, remiseProgPalier, promoChaussuresInfo, remiseChaussuresMontant, total};
 }
 
 function getCaisseTotal()    { return calcPanier().total; } // peut être négatif
@@ -6289,7 +6292,7 @@ function renderCaisse() {
           ${panier.filter(x=>x.remise&&!x.retour).length>0?`<div style="display:flex;justify-content:space-between;color:#3b6d11;font-size:12px;"><span>Remises articles</span><span>incluses</span></div>`:""}
           ${panier.filter(x=>x.retour).length>0?`<div style="display:flex;justify-content:space-between;color:#e07c00;font-size:12px;"><span>Retours (${panier.filter(x=>x.retour).length})</span><span>-${eur(panier.filter(x=>x.retour).reduce((s,x)=>s+x.price*x.qty,0))}</span></div>`:""}
           <div style="display:flex;justify-content:space-between;"><span style="color:#888;">Sous-total</span><span>${eur(stTotal)}</span></div>
-          ${remGlobal>0?`<div style="display:flex;justify-content:space-between;color:#3b6d11;"><span>Remise globale (${STATE.remType==="pct"?STATE.remVal+"%":"fixe"})</span><span>-${eur(remGlobal)}</span></div>`:""}
+          ${remGlobal>0?`<div style="display:flex;justify-content:space-between;color:#3b6d11;"><span>Remise globale (${STATE.remType==="pct"?STATE.remVal+"%":"fixe"})${(calcPanier().stExcluRem||0)>0?" · hors sac et vide dressing":""}</span><span>-${eur(remGlobal)}</span></div>`:""}
           ${calcPanier().fidBloqueeBF?`<div style="font-size:11px;color:#854f0b;">ℹ️ Fidélité non cumulable avec le Black Friday : elle reste disponible pour un prochain achat.</div>`:""}
           ${fidPctFinal>0&&remiseFidMontant>0.005?`<div style="display:flex;justify-content:space-between;color:#3b6d11;"><span>Fidélité -${fidPctFinal}%${(fid20Escalade||fid15Escalade)?' ⭐':''}</span><span>-${eur(remiseFidMontant)}</span></div>`:""}
           ${remiseProgMontant>0?`<div style="display:flex;justify-content:space-between;color:#993556;"><span>🎉 Offre quantité (${remiseProgPalier?.qty}+ art. -${remiseProgPct}%)</span><span>-${eur(remiseProgMontant)}</span></div>`:""}
@@ -6485,8 +6488,13 @@ function calculerPrixPayeReel(venteOrigine, ligneOrigine) {
   const remProg = parseFloat(venteOrigine.remiseProg)||0;
   const baseProg = remProg>0 ? (venteOrigine.panier||[]).filter(eligibleProg).reduce((s,i)=>s+puNetLigne(i)*(i.qty||1),0) : 0;
   const tauxProg = baseProg>0 ? remProg/baseProg : 0;
-  const autres = (parseFloat(venteOrigine.remise)||0) + (parseFloat(venteOrigine.remiseFid)||0) + (parseFloat(venteOrigine.remiseChaussures)||0) + (baseProg>0 ? 0 : remProg);
-  const tauxGlobal = sousTotalVente>0 ? autres/sousTotalVente : 0;
+  // v344 : la remise sur le panier ne porte plus sur les sacs ni le vide dressing du magasin
+  const horsRem = l => estArticleSac(l) || estVideDressingMagasin(l);
+  const remPanier = venteOrigine.remiseHorsSacVD ? (parseFloat(venteOrigine.remise)||0) : 0;
+  const baseRemPanierV = remPanier>0 ? (venteOrigine.panier||[]).filter(x=>!x.retour&&!x.avoirId&&!estLigneDepot(x)&&!horsRem(x)).reduce((s,i)=>s+puNetLigne(i)*(i.qty||1),0) : 0;
+  const tauxRemPanier = baseRemPanierV>0 && !horsRem(ligneOrigine) ? remPanier/baseRemPanierV : 0;
+  const autres = (venteOrigine.remiseHorsSacVD ? 0 : (parseFloat(venteOrigine.remise)||0)) + (parseFloat(venteOrigine.remiseFid)||0) + (parseFloat(venteOrigine.remiseChaussures)||0) + (baseProg>0 ? 0 : remProg);
+  const tauxGlobal = (sousTotalVente>0 ? autres/sousTotalVente : 0) + tauxRemPanier;
   const pu = puApresRemiseArticle*(1-tauxGlobal) - (tauxProg>0 && eligibleProg(ligneOrigine) ? puApresRemiseArticle*tauxProg : 0);
   return Math.max(0, +pu.toFixed(2));
 }
@@ -8217,7 +8225,7 @@ function renderPayModal() {
           ${(()=>{
             const {remGlobal, fidPctFinal, remiseFidMontant, remiseProgMontant, remiseProgPct, remiseProgPalier, promoChaussuresInfo, remiseChaussuresMontant} = calcPanier();
             const lignes = [];
-            if(remGlobal>0) lignes.push(`<div style="display:flex;justify-content:space-between;color:#3b6d11;"><span>Remise globale (${STATE.remType==="pct"?STATE.remVal+"%":"fixe"})</span><span>-${eur(remGlobal)}</span></div>`);
+            if(remGlobal>0) lignes.push(`<div style="display:flex;justify-content:space-between;color:#3b6d11;"><span>Remise globale (${STATE.remType==="pct"?STATE.remVal+"%":"fixe"})${(calcPanier().stExcluRem||0)>0?" · hors sac et vide dressing":""}</span><span>-${eur(remGlobal)}</span></div>`);
             if(fidPctFinal>0 && remiseFidMontant>0.005) lignes.push(`<div style="display:flex;justify-content:space-between;color:#3b6d11;"><span>Fidélité -${fidPctFinal}%</span><span>-${eur(remiseFidMontant)}</span></div>`);
             if(remiseProgMontant>0) lignes.push(`<div style="display:flex;justify-content:space-between;color:#993556;"><span>🎉 Offre quantité (${remiseProgPalier?.qty}+ art. -${remiseProgPct}%)</span><span>-${eur(remiseProgMontant)}</span></div>`);
             if(remiseChaussuresMontant>0) lignes.push(`<div style="display:flex;justify-content:space-between;color:#993556;"><span>🩰 Promo chaussures (-${promoChaussuresInfo.remisePct}% sur ${promoChaussuresInfo.nom.slice(0,18)})</span><span>-${eur(remiseChaussuresMontant)}</span></div>`);
@@ -8371,7 +8379,7 @@ window.validerPaiement = () => {
       id:uid("V"), date:new Date().toISOString(),
       panier:[...STATE.panier], client:STATE.client, vendeur:STATE.vendeur,
       remise:calcPanier().remGlobal, remiseFid:calcPanier().remiseFidMontant||0, remiseProg:calcPanier().remiseProgMontant||0,
-      remType:STATE.remType||"", remVal:STATE.remVal||"", remiseMotif:STATE.remGlobalMotif||"",
+      remType:STATE.remType||"", remVal:STATE.remVal||"", remiseMotif:STATE.remGlobalMotif||"", remiseHorsSacVD:true,
       total:getCaisseTotal(), mixed:STATE.payMixed,
       pays:JSON.parse(JSON.stringify(STATE.pays)),
       payMode:STATE.payMixed?"mixte":STATE.pays[0].mode,
@@ -8519,7 +8527,7 @@ window.validerPaiement = () => {
     remise:remGlobal, remiseFid:remiseFidMontant||0, remiseProg:remiseProgMontant||0,
     remiseChaussures:remiseChaussuresMontant||0, remiseChaussuresArticle:promoChaussuresInfo?promoChaussuresInfo.nom:"",
     ...(STATE.ressaisieSansStock && STATE.vendeur.id==="V1" ? {ressaisie:true} : {}),
-    remType:STATE.remType||"", remVal:STATE.remVal||"", remiseMotif:STATE.remGlobalMotif||"",
+    remType:STATE.remType||"", remVal:STATE.remVal||"", remiseMotif:STATE.remGlobalMotif||"", remiseHorsSacVD:true,
     total:Math.round(Math.max(0,total)*100)/100, mixed:STATE.payMixed,
     pays:JSON.parse(JSON.stringify(STATE.pays)),
     payMode:STATE.payMixed?"mixte":STATE.pays[0].mode,
