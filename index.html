@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v344";
+const APP_VERSION = "v345";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3233,6 +3233,45 @@ setInterval(() => {
     localStorage.setItem("bj_mig_registre_sabrina", "ok");
   } catch(e) { console.error("Registre personnel (Sabrina) :", e); }
 }, 17000);
+// 13/12/2026 (v345) : Miguel Da Silva Nunes (CDD 5 h) ajouté, et Miguel + Clara inscrits au registre des DEUX boutiques
+// (ils travaillent à Chartres et à Dreux). Lecture du cloud de chaque boutique avant écriture : rien n'est écrasé.
+setTimeout(async () => {
+  try {
+    if(localStorage.getItem("bj_mig_registre_miguel_v345")==="ok" || !_fbDb || typeof BOUTIQUES==="undefined") return;
+    const col = _fbDb.collection("bellejolie"), lu = {};
+    for(const b of BOUTIQUES) { const d = await col.doc(cleFirestorePour(b.id,"bj_registre_personnel")).get(); lu[b.id] = d.exists ? (d.data().value||[]) : null; }
+    if(BOUTIQUES.some(b => lu[b.id]===null && b.id===BOUTIQUE_ID_ACTUEL && (STATE.registrePersonnel||[]).length)) return; // incohérence : on ne touche à rien
+    const est = (x,nom,prenom) => normStr(x.nom||"").replace(/\s+/g," ")===normStr(nom) && normStr(x.prenom||"")===normStr(prenom);
+    const SITES = "Chartres et Dreux";
+    const miguel = {nom:"DA SILVA NUNES", prenom:"Miguel", naissance:"1985-07-23", sexe:"M", nationalite:"Française",
+      emploi:"Conseiller de vente, employé niv. 1 ("+SITES+")", contrat:"CDD", entree:"2026-12-13", sortie:"", titre:"", finContrat:"2027-07-31", numSecu:"",
+      adresse:"4 Grande Rue de Montlouet", complementAdresse:"", codePostal:"28320", ville:"Gallardon", email:"", visiteMedicale:"", prochaineVisiteMedicale:"",
+      remarques:"Né à Meaux (77). CDD à temps partiel 5 h/semaine (accroissement temporaire d'activité), du 13/12/2026 au 31/07/2027. Établissements : "+SITES+"."};
+    const claraModele = {nom:"MARQUES COADALEN", prenom:"Clara", naissance:"2010-08-05", sexe:"F", nationalite:"Française", emploi:"Vendeuse (alternante)",
+      contrat:"Apprentissage", entree:"2026-11-16", sortie:"", titre:"", finContrat:"2027-08-31", numSecu:"", adresse:"", complementAdresse:"", codePostal:"", ville:"", email:"",
+      visiteMedicale:"", prochaineVisiteMedicale:"", remarques:"Lieu de naissance : Trappes. DPAE réf. 1112J du 23/11/2026. Salariée mineure."};
+    const toutes = BOUTIQUES.flatMap(b => lu[b.id]||[]);
+    const claraConnue = toutes.find(x => est(x,"marques coadalen","clara"));
+    const maint = new Date().toISOString();
+    for(const b of BOUTIQUES) {
+      let l = (lu[b.id]||[]).slice(), modif = false;
+      if(!l.some(x => est(x,"da silva nunes","miguel"))) { l.push({id:uid("SAL"), ...miguel}); modif = true; }
+      if(!l.some(x => est(x,"marques coadalen","clara"))) { const c = claraConnue ? {...claraConnue} : {...claraModele}; c.id = uid("SAL"); l.push(c); modif = true; }
+      l = l.map(x => {
+        if(!est(x,"marques coadalen","clara")) return x;
+        let y = x;
+        if(!/Dreux/.test(y.emploi||"")) { y = {...y, emploi:(y.emploi||"Vendeuse (alternante)")+" ("+SITES+")"}; modif = true; }
+        if(!/Établissements : Chartres et Dreux/.test(y.remarques||"")) { y = {...y, remarques:((y.remarques||"").replace(/ ?Affectation : 50 % Dreux \/ 50 % Chartres\./,"")+" Établissements : "+SITES+".").trim()}; modif = true; }
+        return y;
+      });
+      if(!modif) continue;
+      await col.doc(cleFirestorePour(b.id,"bj_registre_personnel")).set({value:l, maj:maint, device:DEVICE_ID+"@"+BOUTIQUE_ID_ACTUEL});
+      if(b.id===BOUTIQUE_ID_ACTUEL) { STATE.registrePersonnel = l; lsSet("bj_registre_personnel", l); render(); }
+      else { try { localStorage.setItem(cleFirestorePour(b.id,"bj_registre_personnel"), JSON.stringify(l)); } catch(e) {} }
+    }
+    localStorage.setItem("bj_mig_registre_miguel_v345","ok");
+  } catch(e) { console.error("Registre personnel (Miguel/Clara) :", e); }
+}, 18000);
 // 25/11/2026 (v270) : article « Blouse feuilles » (Christy, T.44, GT) disparu du stock de Chartres → recréé avec SA référence et SON code-barres
 setInterval(() => {
   try {
