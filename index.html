@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v349";
+const APP_VERSION = "v350";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3177,6 +3177,16 @@ try {
     localStorage.setItem(flagBF2, "1");
   }
 } catch(e) { console.error("Réglage Black Friday :", e); }
+// v350 : vente privée « 3 pour 2 » (le moins cher des 3 offert) du 29/12/2026 au 05/01/2027, dans chaque boutique
+try {
+  const flag32 = "bj_3pour2_2026__"+BOUTIQUE_ID_ACTUEL;
+  if(!localStorage.getItem(flag32)) {
+    STATE.remiseProgressive = {...(STATE.remiseProgressive||{}), active:true, testMode:false, mode:"lot", lotQty:3,
+      nom:"Vente privée 3 pour 2", dateDebut:"2026-12-29", dateFin:"2027-01-05"};
+    lsSet("bj_remise_progressive", STATE.remiseProgressive);
+    localStorage.setItem(flag32, "1");
+  }
+} catch(e) { console.error("Réglage 3 pour 2 :", e); }
 // 23/11/2026 : registre du personnel — ajout de Noémie Tourneux et Clara Marques Coadalen (DPAE)
 setInterval(() => {
   try {
@@ -5442,7 +5452,7 @@ function calcPanier() {
     const debutOk = rp.testMode || !rp.dateDebut || now >= new Date(rp.dateDebut+"T00:00:00");
     const finOk = rp.testMode || !rp.dateFin || now <= new Date(rp.dateFin+"T23:59:59");
     if(debutOk && finOk) {
-      let qtyEligible = 0, baseEligible = 0;
+      let qtyEligible = 0, baseEligible = 0; const unitesElig = [];
       panier.forEach(x=>{
         if(x.retour || x.avoirId) return;
         if(x.ref==="SAC-CAISSE" || x.name==="Sac" || x.ref==="RETOUCHE-CAISSE" || estArticleSac(x) || (parseFloat(x.price)||0) < 1) return; // sacs et petits articles à moins d'1 € : jamais dans l'offre
@@ -5458,7 +5468,19 @@ function calcPanier() {
         qtyEligible += (x.qty||1);
         const remL = !cumulElodie ? 0 : x.remiseType==="pct" ? x.price*(parseFloat(x.remise)||0)/100*(x.qty||1) : x.remiseType==="eur" ? (parseFloat(x.remise)||0) : 0;
         baseEligible += Math.max(0, x.price*(x.qty||1) - remL);
+        { const q = x.qty||1, pu = Math.max(0, x.price*q - remL)/q; for(let k=0;k<q;k++) unitesElig.push(pu); }
       });
+      // v350 : mode « lot » (ex. 3 pour 2) : pour chaque lot de N articles, le moins cher est offert
+      if(rp.mode==="lot") {
+        const n = Math.max(2, parseInt(rp.lotQty)||3), nbOfferts = Math.floor(unitesElig.length/n);
+        if(nbOfferts>0) {
+          const offerts = unitesElig.slice().sort((a,b)=>a-b).slice(0, nbOfferts);
+          remiseProgMontant = +offerts.reduce((t,v)=>t+v,0).toFixed(2);
+          remiseProgPct = baseEligible>0 ? Math.round(remiseProgMontant/baseEligible*100) : 0;
+          remiseProgPalier = {qty:n, lot:true, nbOfferts};
+          baseBF = baseEligible;
+        }
+      } else {
       const paliers = [...(rp.paliers||[])].sort((a,b)=>b.qty-a.qty); // du plus grand au plus petit
       const palierAtteint = paliers.find(p => qtyEligible >= p.qty);
       if(palierAtteint) {
@@ -5466,6 +5488,7 @@ function calcPanier() {
         remiseProgMontant = baseEligible * remiseProgPct/100;
         remiseProgPalier = palierAtteint;
         baseBF = baseEligible;
+      }
       }
     }
   }
@@ -6343,7 +6366,7 @@ function renderCaisse() {
             <option value="pct" ${STATE.remType==="pct"?"selected":""}>%</option>
             <option value="eur" ${STATE.remType==="eur"?"selected":""}>€</option>
           </select>
-          <input type="text" inputmode="decimal" value="${String(STATE.remVal||'').replace('.',',')}" oninput="if(remiseManuelleBloquee()){alert('Pendant le Black Friday, seule Élodie peut faire des remises manuelles.');this.value='';STATE.remVal='';return;}STATE.remVal=this.value.replace(',','.').replace(/[^0-9.]/g,'');clearTimeout(window._remTimer);window._remTimer=setTimeout(render,600)" onblur="validerRemGlobal()" placeholder="${STATE.remType==="pct"?"ex: 10":"ex: 5"}" style="flex:1;"/>
+          <input type="text" inputmode="decimal" value="${String(STATE.remVal||'').replace('.',',')}" oninput="if(remiseManuelleBloquee()){alert('Pendant l\\'offre en cours, seule Élodie peut faire des remises manuelles.');this.value='';STATE.remVal='';return;}STATE.remVal=this.value.replace(',','.').replace(/[^0-9.]/g,'');clearTimeout(window._remTimer);window._remTimer=setTimeout(render,600)" onblur="validerRemGlobal()" placeholder="${STATE.remType==="pct"?"ex: 10":"ex: 5"}" style="flex:1;"/>
           ${STATE.remVal?`<button onclick="setState({remVal:'',remGlobalMotif:''})" class="btn-ghost">×</button>`:""}
         </div>`}
       </div>
@@ -6355,9 +6378,9 @@ function renderCaisse() {
           ${panier.filter(x=>x.retour).length>0?`<div style="display:flex;justify-content:space-between;color:#e07c00;font-size:12px;"><span>Retours (${panier.filter(x=>x.retour).length})</span><span>-${eur(panier.filter(x=>x.retour).reduce((s,x)=>s+x.price*x.qty,0))}</span></div>`:""}
           <div style="display:flex;justify-content:space-between;"><span style="color:#888;">Sous-total</span><span>${eur(stTotal)}</span></div>
           ${remGlobal>0?`<div style="display:flex;justify-content:space-between;color:#3b6d11;"><span>Remise globale (${STATE.remType==="pct"?STATE.remVal+"%":"fixe"})${(calcPanier().stExcluRem||0)>0?" · hors sac et vide dressing":""}</span><span>-${eur(remGlobal)}</span></div>`:""}
-          ${calcPanier().fidBloqueeBF?`<div style="font-size:11px;color:#854f0b;">ℹ️ Fidélité non cumulable avec le Black Friday : elle reste disponible pour un prochain achat.</div>`:""}
+          ${calcPanier().fidBloqueeBF?`<div style="font-size:11px;color:#854f0b;">ℹ️ Fidélité non cumulable avec « ${nomOffreQte()} » : elle reste disponible pour un prochain achat.</div>`:""}
           ${fidPctFinal>0&&remiseFidMontant>0.005?`<div style="display:flex;justify-content:space-between;color:#3b6d11;"><span>Fidélité -${fidPctFinal}%${(fid20Escalade||fid15Escalade)?' ⭐':''}</span><span>-${eur(remiseFidMontant)}</span></div>`:""}
-          ${remiseProgMontant>0?`<div style="display:flex;justify-content:space-between;color:#993556;"><span>🎉 Offre quantité (${remiseProgPalier?.qty}+ art. -${remiseProgPct}%)</span><span>-${eur(remiseProgMontant)}</span></div>`:""}
+          ${remiseProgMontant>0?`<div style="display:flex;justify-content:space-between;color:#993556;"><span>${libelleOffreQte(remiseProgPalier, remiseProgPct)}</span><span>-${eur(remiseProgMontant)}</span></div>`:""}
           ${remiseChaussuresMontant>0?`<div style="display:flex;justify-content:space-between;color:#993556;"><span>🩰 Promo chaussures (-${promoChaussuresInfo.remisePct}% sur ${promoChaussuresInfo.nom.slice(0,18)})</span><span>-${eur(remiseChaussuresMontant)}</span></div>`:""}
           <div style="display:flex;justify-content:space-between;font-weight:500;font-size:20px;padding-top:8px;border-top:0.5px solid #e8e0e4;margin-top:4px;">
             <span>${total<0?"Avoir à rendre":"Total TTC"}</span>
@@ -6433,6 +6456,11 @@ window.validerRemGlobal = () => {
   }
 };
 
+function nomOffreQte() { const rp = STATE.remiseProgressive||{}; return rp.nom || "l'offre en cours"; }
+function libelleOffreQte(p, pct) {
+  if(p && p.lot) return "🎁 "+((STATE.remiseProgressive||{}).nom||(p.qty+" pour "+(p.qty-1)))+" : "+p.nbOfferts+" article"+(p.nbOfferts>1?"s":"")+" offert"+(p.nbOfferts>1?"s":"")+" (le moins cher)";
+  return "🎉 Offre quantité ("+(p?.qty)+"+ art. -"+pct+"%)";
+}
 // Black Friday / remise progressive en cours aujourd'hui ?
 function bfEnCours() {
   const rp = STATE.remiseProgressive; if(!rp || !rp.active) return false;
@@ -6441,7 +6469,7 @@ function bfEnCours() {
 }
 function remiseManuelleBloquee() { return bfEnCours() && STATE.vendeur?.id!=="V1"; }
 window.setRemiseArtType = (id, type) => {
-  if(type && remiseManuelleBloquee()) { alert("Pendant le Black Friday, seule Élodie peut faire des remises manuelles."); render(); return; }
+  if(type && remiseManuelleBloquee()) { alert("Pendant « "+nomOffreQte()+" », seule Élodie peut faire des remises manuelles."); render(); return; }
   if(type && STATE.vendeur?.id !== "V1") {
     // Vendeurs : motif obligatoire pour appliquer une remise manuelle
     let motif = "";
@@ -6469,7 +6497,7 @@ window.retablirRemiseRetour = (id) => {
   render();
 };
 window.setRemiseArtVal = (id, val) => {
-  if(remiseManuelleBloquee() && String(val||"").trim()) { alert("Pendant le Black Friday, seule Élodie peut faire des remises manuelles."); STATE.panier = STATE.panier.map(x => x.id===id ? {...x, remise:"", remiseType:""} : x); render(); return; }
+  if(remiseManuelleBloquee() && String(val||"").trim()) { alert("Pendant « "+nomOffreQte()+" », seule Élodie peut faire des remises manuelles."); STATE.panier = STATE.panier.map(x => x.id===id ? {...x, remise:"", remiseType:""} : x); render(); return; }
   // Virgule acceptée (ex. 2,5) ; on attend la fin de la frappe avant de rafraîchir pour ne pas perdre la saisie
   const v = String(val||"").replace(",", ".").replace(/[^0-9.]/g, "");
   STATE.panier = STATE.panier.map(x => x.id===id ? {...x, remise:v} : x);
@@ -6782,7 +6810,7 @@ function montantEligibleFlyer() {
 window.appliquerBonFlyer = () => {
   if(STATE._bonFlyerEnCours) { STATE._bonFlyerEnCours = false; setState({remVal:"", remType:"eur", remGlobalMotif:""}); return; }
   if(!bonFlyerActif()) { alert("Le bon flyer n'est plus valable (fin le 5 janvier 2027)."); return; }
-  if(bfEnCours()) { alert("Le bon flyer n'est pas cumulable avec le Black Friday."); return; }
+  if(bfEnCours()) { alert("Le bon flyer n'est pas cumulable avec « "+nomOffreQte()+" »."); return; }
   if(STATE._remiseReseauxEnCours || (STATE.remVal && parseFloat(STATE.remVal)>0)) { alert("Le bon flyer n'est pas cumulable avec une autre remise sur le panier."); return; }
   const m = montantEligibleFlyer();
   if(m < BON_FLYER.seuil) { alert("⚠️ Le bon flyer s'applique dès "+BON_FLYER.seuil+" € d'achat, hors créateurs, dépôt-vente, vide dressing et chèques cadeaux.\n\nPanier concerné : "+eur(m)+" (il manque "+eur(BON_FLYER.seuil-m)+")."); return; }
@@ -6803,7 +6831,7 @@ window.appliquerRemiseReseaux = () => {
     }
   } else {
     if(STATE._bonFlyerEnCours) { alert("La remise réseaux sociaux n'est pas cumulable avec le bon flyer."); return; }
-    if(bfEnCours()) { alert("Pas de remise réseaux sociaux pendant le Black Friday (non cumulable). La cliente pourra en profiter après le 30 novembre."); return; }
+    if(bfEnCours()) { alert("Pas de remise réseaux sociaux pendant « "+nomOffreQte()+" » (non cumulable). La cliente pourra en profiter après le "+(STATE.remiseProgressive?.dateFin?new Date(STATE.remiseProgressive.dateFin+"T12:00").toLocaleDateString("fr-FR"):"fin de l'offre")+"."); return; }
     if(STATE.client?.remiseReseauxAccordee) {
       alert("⚠️ Cette cliente a déjà bénéficié de la remise réseaux sociaux (-5€) précédemment. Elle ne peut être accordée qu'une seule fois par cliente.");
       return;
@@ -8289,7 +8317,7 @@ function renderPayModal() {
             const lignes = [];
             if(remGlobal>0) lignes.push(`<div style="display:flex;justify-content:space-between;color:#3b6d11;"><span>Remise globale (${STATE.remType==="pct"?STATE.remVal+"%":"fixe"})${(calcPanier().stExcluRem||0)>0?" · hors sac et vide dressing":""}</span><span>-${eur(remGlobal)}</span></div>`);
             if(fidPctFinal>0 && remiseFidMontant>0.005) lignes.push(`<div style="display:flex;justify-content:space-between;color:#3b6d11;"><span>Fidélité -${fidPctFinal}%</span><span>-${eur(remiseFidMontant)}</span></div>`);
-            if(remiseProgMontant>0) lignes.push(`<div style="display:flex;justify-content:space-between;color:#993556;"><span>🎉 Offre quantité (${remiseProgPalier?.qty}+ art. -${remiseProgPct}%)</span><span>-${eur(remiseProgMontant)}</span></div>`);
+            if(remiseProgMontant>0) lignes.push(`<div style="display:flex;justify-content:space-between;color:#993556;"><span>${libelleOffreQte(remiseProgPalier, remiseProgPct)}</span><span>-${eur(remiseProgMontant)}</span></div>`);
             if(remiseChaussuresMontant>0) lignes.push(`<div style="display:flex;justify-content:space-between;color:#993556;"><span>🩰 Promo chaussures (-${promoChaussuresInfo.remisePct}% sur ${promoChaussuresInfo.nom.slice(0,18)})</span><span>-${eur(remiseChaussuresMontant)}</span></div>`);
             return lignes.length ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #e8e0e4;font-size:12px;display:flex;flex-direction:column;gap:4px;">${lignes.join("")}</div>` : "";
           })()}
@@ -20264,6 +20292,15 @@ function renderRemiseProgressive() {
       </div>
       <div style="font-size:11px;color:#aaa;margin-bottom:16px;">Laisse les dates vides pour une offre permanente, ou renseigne-les pour un week-end précis (ex: 5-6 septembre).</div>
 
+      <div style="margin-bottom:12px;"><label style="font-size:12px;color:#888;display:block;margin-bottom:3px;">Nom de l'opération</label>
+        <input value="${rp.nom||''}" onchange="STATE.remiseProgressive.nom=this.value;sauvegarderRemiseProgressive()" placeholder="Vente privée 3 pour 2" style="width:100%;box-sizing:border-box;"/></div>
+      <div style="display:flex;gap:6px;margin-bottom:14px;">
+        <button onclick="STATE.remiseProgressive.mode='paliers';sauvegarderRemiseProgressive()" style="flex:1;padding:8px;border-radius:8px;border:none;cursor:pointer;font-size:12px;${rp.mode!=='lot'?'background:#993556;color:#fff;font-weight:600;':'background:#f5f0f2;color:#555;'}">% par paliers</button>
+        <button onclick="STATE.remiseProgressive.mode='lot';if(!STATE.remiseProgressive.lotQty)STATE.remiseProgressive.lotQty=3;sauvegarderRemiseProgressive()" style="flex:1;padding:8px;border-radius:8px;border:none;cursor:pointer;font-size:12px;${rp.mode==='lot'?'background:#993556;color:#fff;font-weight:600;':'background:#f5f0f2;color:#555;'}">Lot : le moins cher offert</button>
+      </div>
+      ${rp.mode==='lot' ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;color:#555;">Pour
+        <input type="number" min="2" max="10" value="${rp.lotQty||3}" onchange="STATE.remiseProgressive.lotQty=parseInt(this.value)||3;sauvegarderRemiseProgressive()" style="width:60px;text-align:center;font-weight:600;color:#993556;"/>
+        articles achetés, le moins cher est offert (6 articles = 2 offerts…).</div>` : `
       <div style="font-size:13px;font-weight:600;margin-bottom:8px;">Paliers</div>
       ${paliers.map((p,i)=>`
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
@@ -20275,7 +20312,8 @@ function renderRemiseProgressive() {
           <button onclick="STATE.remiseProgressive.paliers=STATE.remiseProgressive.paliers.filter((_,idx)=>idx!==${i});sauvegarderRemiseProgressive()" style="margin-left:auto;background:none;border:none;color:#a32d2d;cursor:pointer;font-size:14px;">✕</button>
         </div>
       `).join("")}
-      <button onclick="STATE.remiseProgressive.paliers=[...STATE.remiseProgressive.paliers,{qty:2,pct:10}];sauvegarderRemiseProgressive()" style="width:100%;padding:8px;background:#f5f0f2;border:none;border-radius:7px;cursor:pointer;font-size:12px;color:#555;margin-top:4px;">➕ Ajouter un palier</button>
+      `}
+      ${rp.mode==='lot' ? '' : `<button onclick="STATE.remiseProgressive.paliers=[...STATE.remiseProgressive.paliers,{qty:2,pct:10}];sauvegarderRemiseProgressive()" style="width:100%;padding:8px;background:#f5f0f2;border:none;border-radius:7px;cursor:pointer;font-size:12px;color:#555;margin-top:4px;">➕ Ajouter un palier</button>`}
     </div>
   </div>`;
 }
