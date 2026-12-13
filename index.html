@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v347";
+const APP_VERSION = "v348";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -15896,8 +15896,9 @@ function renderRegistrePersonnelModal() {
         <button onclick="imprimerRegistrePersonnel()" class="btn-ghost" style="width:100%;margin-bottom:14px;">🖨️ Imprimer le registre (version contrôle)</button>
         `}
 
-        ${liste.length===0?`<div style="text-align:center;color:#aaa;padding:20px 0;">Aucun salarié enregistré.</div>`:`
-        <div style="overflow-x:auto;">
+        ${liste.length===0?`<div style="text-align:center;color:#aaa;padding:20px 0;">Aucun salarié enregistré.</div>`:[["👥 Salariés (apprentis compris)", liste.filter(x=>x.contrat!=="Stage")],["🎓 Stagiaires (partie distincte du registre)", liste.filter(x=>x.contrat==="Stage")]].map(([titreSec,sub])=>`
+        <div style="font-weight:600;font-size:13px;margin:14px 0 6px;">${titreSec}</div>
+        ${!sub.length?`<div style="color:#aaa;font-size:12px;padding:4px 0;">Aucun.</div>`:`<div style="overflow-x:auto;">
         <table style="width:100%;font-size:12px;border-collapse:collapse;">
           <thead><tr style="border-bottom:0.5px solid #e8e0e4;">
             <th style="text-align:left;padding:6px 8px;color:#888;font-weight:500;">Nom Prénom</th>
@@ -15911,7 +15912,7 @@ function renderRegistrePersonnelModal() {
             <th></th>
           </tr></thead>
           <tbody>
-            ${liste.map(s=>{
+            ${sub.map(s=>{
               const actif = !s.sortie;
               const visiteProche = s.prochaineVisiteMedicale && new Date(s.prochaineVisiteMedicale) <= new Date(Date.now()+30*86400000);
               const visiteEnRetard = s.prochaineVisiteMedicale && new Date(s.prochaineVisiteMedicale) < new Date();
@@ -15932,7 +15933,7 @@ function renderRegistrePersonnelModal() {
             }).join("")}
           </tbody>
         </table>
-        </div>`}
+        </div>`}`).join("")}
       </div>
     </div>
   </div>`;
