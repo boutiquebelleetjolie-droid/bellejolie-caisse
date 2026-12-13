@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v346";
+const APP_VERSION = "v347";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3276,7 +3276,7 @@ setTimeout(async () => {
 // avant leur contrat d'apprentissage du 16/11/2026. Lecture du cloud avant écriture.
 setTimeout(async () => {
   try {
-    if(localStorage.getItem("bj_mig_stagiaires_v346")==="ok" || !_fbDb) return;
+    if(localStorage.getItem("bj_mig_stagiaires_v347")==="ok" || !_fbDb) return;
     const cle = cleFirestorePour("boutique_1","bj_registre_personnel"), col = _fbDb.collection("bellejolie");
     const d = await col.doc(cle).get(); if(!d.exists) return;
     const l = (d.data().value||[]).slice();
@@ -3285,13 +3285,14 @@ setTimeout(async () => {
       tuteur:"Élodie Couespel (gérante)", lieuStage:"Boutique de Chartres, 12 rue du Bois Merrain"};
     const st = [
       {...base, nom:"MARQUES COADALEN", prenom:"Clara", naissance:"2010-08-05", entree:"2026-11-10", sortie:"2026-11-10", remarques:"Stage sous convention le mardi 10/11/2026, avant le contrat d'apprentissage du 16/11/2026. Stagiaire mineure."},
+      {...base, nom:"SIFFLET", prenom:"Alyssia", naissance:"2009-08-22", entree:"2026-12-07", sortie:"2026-12-18", emploi:"Stage sous convention", organismeStage:"", remarques:"Stagiaire mineure."},
       {...base, nom:"BELMALEM", prenom:"Leyna", naissance:"", entree:"2026-11-12", sortie:"2026-11-14", remarques:"Stage sous convention les jeudi 12, vendredi 13 et samedi 14/11/2026, avant le contrat d'apprentissage du 16/11/2026."}];
     let n = 0;
     st.forEach(x => { if(!l.some(y => y.contrat==="Stage" && normStr(y.prenom||"")===normStr(x.prenom) && y.entree===x.entree)) { l.push({id:uid("SAL"), ...x}); n++; } });
     if(n) { await col.doc(cle).set({value:l, maj:new Date().toISOString(), device:DEVICE_ID+"@"+BOUTIQUE_ID_ACTUEL});
       if(BOUTIQUE_ID_ACTUEL==="boutique_1") { STATE.registrePersonnel = l; lsSet("bj_registre_personnel", l); render(); }
       else { try { localStorage.setItem(cle, JSON.stringify(l)); } catch(e) {} } }
-    localStorage.setItem("bj_mig_stagiaires_v346","ok");
+    localStorage.setItem("bj_mig_stagiaires_v347","ok");
   } catch(e) { console.error("Registre stagiaires :", e); }
 }, 26000);
 // 25/11/2026 (v270) : article « Blouse feuilles » (Christy, T.44, GT) disparu du stock de Chartres → recréé avec SA référence et SON code-barres
