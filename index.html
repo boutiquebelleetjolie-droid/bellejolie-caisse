@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v348";
+const APP_VERSION = "v349";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -15855,7 +15855,7 @@ function renderRegistrePersonnelModal() {
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
             <div><label style="font-size:11px;color:#888;">Type de contrat</label>
-              <select onchange="STATE.salarieForm.contrat=this.value;render();" style="width:100%;">
+              <select onchange="STATE.salarieForm.contrat=this.value;if(this.value==='Stage'){if(!STATE.salarieForm.tuteur)STATE.salarieForm.tuteur='Élodie Couespel (gérante)';if(!STATE.salarieForm.lieuStage)STATE.salarieForm.lieuStage='Boutique de Chartres, 12 rue du Bois Merrain';}render();" style="width:100%;">
                 ${["CDI","CDD","Apprentissage","Stage","Intérim","Autre"].map(c=>`<option value="${c}" ${f.contrat===c?"selected":""}>${c}</option>`).join("")}
               </select>
             </div>
