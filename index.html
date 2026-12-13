@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v345";
+const APP_VERSION = "v346";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3272,6 +3272,28 @@ setTimeout(async () => {
     localStorage.setItem("bj_mig_registre_miguel_v345","ok");
   } catch(e) { console.error("Registre personnel (Miguel/Clara) :", e); }
 }, 18000);
+// 13/12/2026 (v346) : registre des stagiaires (boutique de Chartres) — stages sous convention de Clara et Leyna, semaine 46,
+// avant leur contrat d'apprentissage du 16/11/2026. Lecture du cloud avant écriture.
+setTimeout(async () => {
+  try {
+    if(localStorage.getItem("bj_mig_stagiaires_v346")==="ok" || !_fbDb) return;
+    const cle = cleFirestorePour("boutique_1","bj_registre_personnel"), col = _fbDb.collection("bellejolie");
+    const d = await col.doc(cle).get(); if(!d.exists) return;
+    const l = (d.data().value||[]).slice();
+    const base = {nationalite:"Française", sexe:"F", contrat:"Stage", titre:"", finContrat:"", numSecu:"", adresse:"", complementAdresse:"", codePostal:"", ville:"", email:"",
+      visiteMedicale:"", prochaineVisiteMedicale:"", emploi:"Stage d'observation — Titre pro Conseiller de vente", organismeStage:"Focus Formation – Le Centre",
+      tuteur:"Élodie Couespel (gérante)", lieuStage:"Boutique de Chartres, 12 rue du Bois Merrain"};
+    const st = [
+      {...base, nom:"MARQUES COADALEN", prenom:"Clara", naissance:"2010-08-05", entree:"2026-11-10", sortie:"2026-11-10", remarques:"Stage sous convention le mardi 10/11/2026, avant le contrat d'apprentissage du 16/11/2026. Stagiaire mineure."},
+      {...base, nom:"BELMALEM", prenom:"Leyna", naissance:"", entree:"2026-11-12", sortie:"2026-11-14", remarques:"Stage sous convention les jeudi 12, vendredi 13 et samedi 14/11/2026, avant le contrat d'apprentissage du 16/11/2026."}];
+    let n = 0;
+    st.forEach(x => { if(!l.some(y => y.contrat==="Stage" && normStr(y.prenom||"")===normStr(x.prenom) && y.entree===x.entree)) { l.push({id:uid("SAL"), ...x}); n++; } });
+    if(n) { await col.doc(cle).set({value:l, maj:new Date().toISOString(), device:DEVICE_ID+"@"+BOUTIQUE_ID_ACTUEL});
+      if(BOUTIQUE_ID_ACTUEL==="boutique_1") { STATE.registrePersonnel = l; lsSet("bj_registre_personnel", l); render(); }
+      else { try { localStorage.setItem(cle, JSON.stringify(l)); } catch(e) {} } }
+    localStorage.setItem("bj_mig_stagiaires_v346","ok");
+  } catch(e) { console.error("Registre stagiaires :", e); }
+}, 26000);
 // 25/11/2026 (v270) : article « Blouse feuilles » (Christy, T.44, GT) disparu du stock de Chartres → recréé avec SA référence et SON code-barres
 setInterval(() => {
   try {
@@ -15832,7 +15854,7 @@ function renderRegistrePersonnelModal() {
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
             <div><label style="font-size:11px;color:#888;">Type de contrat</label>
-              <select onchange="STATE.salarieForm.contrat=this.value" style="width:100%;">
+              <select onchange="STATE.salarieForm.contrat=this.value;render();" style="width:100%;">
                 ${["CDI","CDD","Apprentissage","Stage","Intérim","Autre"].map(c=>`<option value="${c}" ${f.contrat===c?"selected":""}>${c}</option>`).join("")}
               </select>
             </div>
@@ -15842,6 +15864,15 @@ function renderRegistrePersonnelModal() {
           <div style="margin-bottom:8px;"><label style="font-size:11px;color:#888;">Titre de travail (salarié étranger hors UE — type et n°)</label><input value="${f.titre||''}" oninput="STATE.salarieForm.titre=this.value" style="width:100%;"/></div>
           <div style="margin-bottom:8px;"><label style="font-size:11px;color:#888;">📅 Fin de contrat prévue (CDD, apprentissage…)</label><input type="date" value="${f.finContrat||''}" oninput="STATE.salarieForm.finContrat=this.value" style="width:100%;"/></div>
           <div style="margin-bottom:8px;"><label style="font-size:11px;color:#888;">N° de sécurité sociale</label><input value="${f.numSecu||''}" oninput="STATE.salarieForm.numSecu=this.value.replace(/\\s+/g,'')" inputmode="numeric" placeholder="15 chiffres" style="width:100%;"/></div>
+          ${f.contrat==="Stage"?`<div style="background:#eef4fd;border-radius:8px;padding:8px;margin-bottom:8px;">
+            <div style="font-size:11px;color:#185fa5;margin-bottom:6px;">🎓 Stagiaire : mentions obligatoires du registre (art. L. 1221-13 et D. 1221-23-1)</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div><label style="font-size:11px;color:#888;">Tuteur / tutrice *</label><input value="${f.tuteur||''}" oninput="STATE.salarieForm.tuteur=this.value" placeholder="Élodie Couespel" style="width:100%;"/></div>
+              <div><label style="font-size:11px;color:#888;">Lieu de présence *</label><input value="${f.lieuStage||''}" oninput="STATE.salarieForm.lieuStage=this.value" placeholder="Boutique de Chartres" style="width:100%;"/></div>
+            </div>
+            <div style="margin-top:8px;"><label style="font-size:11px;color:#888;">Organisme de formation / convention</label><input value="${f.organismeStage||''}" oninput="STATE.salarieForm.organismeStage=this.value" placeholder="Focus Formation – Le Centre" style="width:100%;"/></div>
+            <div style="font-size:11px;color:#888;margin-top:6px;">La date de fin de stage se saisit dans « Date de sortie ».</div>
+          </div>`:""}
           <div style="margin-bottom:8px;"><label style="font-size:11px;color:#888;">Adresse postale</label><input value="${f.adresse||''}" oninput="STATE.salarieForm.adresse=this.value" placeholder="N° et rue" style="width:100%;"/></div>
           <div style="margin-bottom:8px;"><label style="font-size:11px;color:#888;">Complément d'adresse</label><input value="${f.complementAdresse||''}" oninput="STATE.salarieForm.complementAdresse=this.value" style="width:100%;"/></div>
           <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-bottom:8px;">
@@ -15912,16 +15943,17 @@ function lignesRegistreLegal() {
   const fd = iso => iso ? new Date(iso).toLocaleDateString("fr-FR") : "";
   const tri = (STATE.registrePersonnel||[]).slice().sort((a,b)=>(a.entree||"").localeCompare(b.entree||""));
   const map = x => ({ nom:(x.nom||"").toUpperCase()+" "+(x.prenom||""), nat:x.nationalite||"", naiss:fd(x.naissance), sexe:x.sexe||"",
-    emploi:x.emploi||"", contrat:x.contrat||"", entree:fd(x.entree), sortie:fd(x.sortie), titre:x.titre||"" });
+    emploi:x.emploi||"", contrat:x.contrat||"", entree:fd(x.entree), sortie:fd(x.sortie), titre:x.titre||"",
+    tuteur:x.tuteur||"", lieu:x.lieuStage||"", orga:[x.emploi,x.organismeStage].filter(Boolean).join(" — ") });
   return { salaries: tri.filter(x=>x.contrat!=="Stage").map(map), stagiaires: tri.filter(x=>x.contrat==="Stage").map(map) };
 }
 function tableRegistreHTML(l, stage, impr) {
   const th = impr ? 'style="border:1px solid #999;padding:5px;background:#eee;font-size:11px;text-align:left;"' : 'style="text-align:left;padding:6px;color:#888;font-weight:500;font-size:11px;border-bottom:1px solid #eee;"';
   const td = impr ? 'style="border:1px solid #999;padding:5px;font-size:11px;"' : 'style="padding:6px;font-size:12px;border-bottom:1px solid #f3eef0;"';
-  const cols = stage ? ["Nom Prénom","Nationalité","Naissance","Sexe","Formation / poste","Arrivée","Départ"] : ["Nom Prénom","Nationalité","Naissance","Sexe","Emploi / qualification","Contrat","Entrée","Sortie","Titre de travail"];
+  const cols = stage ? ["Nom Prénom","Formation / organisme","Tuteur","Lieu de présence","Début du stage","Fin du stage"] : ["Nom Prénom","Nationalité","Naissance","Sexe","Emploi / qualification","Contrat","Entrée","Sortie","Titre de travail"];
   if(!l.length) return `<div style="color:#999;font-size:12px;padding:8px 0;">Aucun${stage?" stagiaire":" salarié"}.</div>`;
   return `<table style="width:100%;border-collapse:collapse;"><thead><tr>${cols.map(c=>`<th ${th}>${c}</th>`).join("")}</tr></thead><tbody>${l.map((x,i)=>`<tr>${
-    (stage ? [x.nom,x.nat,x.naiss,x.sexe,x.emploi,x.entree,x.sortie] : [x.nom,x.nat,x.naiss,x.sexe,x.emploi,x.contrat,x.entree,x.sortie,x.titre]).map(v=>`<td ${td}>${v||"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    (stage ? [x.nom,x.orga,x.tuteur,x.lieu,x.entree,x.sortie] : [x.nom,x.nat,x.naiss,x.sexe,x.emploi,x.contrat,x.entree,x.sortie,x.titre]).map(v=>`<td ${td}>${v||"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
 function renderRegistreLectureModal() {
   const r = lignesRegistreLegal();
@@ -15948,7 +15980,7 @@ window.imprimerRegistrePersonnel = () => {
   <div class="s">SASU BELLE&amp;JOLIE — SIRET siège 107 298 093 00017 — Établissement : ${b}${adr&&adr.adresse?" — "+adr.adresse:""}</div>
   <div class="s">Édité le ${new Date().toLocaleDateString("fr-FR")} à ${new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</div>
   <h2>Salariés (dans l'ordre des embauches)</h2>${tableRegistreHTML(r.salaries,false,true)}
-  <h2>Stagiaires (dans l'ordre d'arrivée)</h2>${tableRegistreHTML(r.stagiaires,true,true)}
+  <h2>Stagiaires (dans l'ordre d'arrivée) — partie distincte du registre, art. L. 1221-13</h2>${tableRegistreHTML(r.stagiaires,true,true)}
   <script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`;
   const w = window.open("", "_blank");
   if(!w) { alert("⚠️ La fenêtre d'impression a été bloquée : autorise les fenêtres pop-up pour la caisse."); return; }
