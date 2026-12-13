@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v350";
+const APP_VERSION = "v351";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -5470,11 +5470,14 @@ function calcPanier() {
         baseEligible += Math.max(0, x.price*(x.qty||1) - remL);
         { const q = x.qty||1, pu = Math.max(0, x.price*q - remL)/q; for(let k=0;k<q;k++) unitesElig.push(pu); }
       });
-      // v350 : mode « lot » (ex. 3 pour 2) : pour chaque lot de N articles, le moins cher est offert
+      // v350 : mode « lot » (ex. 3 pour 2) : pour chaque lot de N articles, le moins cher du lot est offert
       if(rp.mode==="lot") {
         const n = Math.max(2, parseInt(rp.lotQty)||3), nbOfferts = Math.floor(unitesElig.length/n);
         if(nbOfferts>0) {
-          const offerts = unitesElig.slice().sort((a,b)=>a-b).slice(0, nbOfferts);
+          // v351 : à l'avantage de la cliente (comme si elle faisait plusieurs tickets) : articles triés du plus cher au moins cher,
+          // groupés par lots de N, et le moins cher de CHAQUE lot est offert (6 articles 20/20/20/10/10/10 → 20 + 10 offerts)
+          const tri = unitesElig.slice().sort((a,b)=>b-a), offerts = [];
+          for(let k=n-1; k<tri.length; k+=n) offerts.push(tri[k]);
           remiseProgMontant = +offerts.reduce((t,v)=>t+v,0).toFixed(2);
           remiseProgPct = baseEligible>0 ? Math.round(remiseProgMontant/baseEligible*100) : 0;
           remiseProgPalier = {qty:n, lot:true, nbOfferts};
@@ -6458,7 +6461,7 @@ window.validerRemGlobal = () => {
 
 function nomOffreQte() { const rp = STATE.remiseProgressive||{}; return rp.nom || "l'offre en cours"; }
 function libelleOffreQte(p, pct) {
-  if(p && p.lot) return "🎁 "+((STATE.remiseProgressive||{}).nom||(p.qty+" pour "+(p.qty-1)))+" : "+p.nbOfferts+" article"+(p.nbOfferts>1?"s":"")+" offert"+(p.nbOfferts>1?"s":"")+" (le moins cher)";
+  if(p && p.lot) return "🎁 "+((STATE.remiseProgressive||{}).nom||(p.qty+" pour "+(p.qty-1)))+" : "+p.nbOfferts+" article"+(p.nbOfferts>1?"s":"")+" offert"+(p.nbOfferts>1?"s":"")+(p.nbOfferts>1?" (le moins cher de chaque lot)":" (le moins cher)");
   return "🎉 Offre quantité ("+(p?.qty)+"+ art. -"+pct+"%)";
 }
 // Black Friday / remise progressive en cours aujourd'hui ?
