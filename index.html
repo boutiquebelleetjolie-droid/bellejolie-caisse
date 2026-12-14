@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v351";
+const APP_VERSION = "v352";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -8471,7 +8471,7 @@ window.validerPaiement = () => {
     const vente = {
       id:uid("V"), date:new Date().toISOString(),
       panier:[...STATE.panier], client:STATE.client, vendeur:STATE.vendeur,
-      remise:calcPanier().remGlobal, remiseFid:calcPanier().remiseFidMontant||0, remiseProg:calcPanier().remiseProgMontant||0,
+      remise:calcPanier().remGlobal, remiseFid:calcPanier().remiseFidMontant||0, remiseProg:calcPanier().remiseProgMontant||0, progOfferts:calcPanier().remiseProgPalier?.nbOfferts||0,
       remType:STATE.remType||"", remVal:STATE.remVal||"", remiseMotif:STATE.remGlobalMotif||"", remiseHorsSacVD:true,
       total:getCaisseTotal(), mixed:STATE.payMixed,
       pays:JSON.parse(JSON.stringify(STATE.pays)),
@@ -8617,7 +8617,7 @@ window.validerPaiement = () => {
     id:uid("V"), date:new Date().toISOString(),
     boutiqueId: BOUTIQUE_CONFIG.id,   // Identifiant boutique pour future synchro multi-boutiques
     panier:[...STATE.panier], client:STATE.client, clientId:STATE.client?.id||null, vendeur:STATE.vendeur,
-    remise:remGlobal, remiseFid:remiseFidMontant||0, remiseProg:remiseProgMontant||0,
+    remise:remGlobal, remiseFid:remiseFidMontant||0, remiseProg:remiseProgMontant||0, progOfferts:(calcPanier().remiseProgPalier?.nbOfferts)||0,
     remiseChaussures:remiseChaussuresMontant||0, remiseChaussuresArticle:promoChaussuresInfo?promoChaussuresInfo.nom:"",
     ...(STATE.ressaisieSansStock && STATE.vendeur.id==="V1" ? {ressaisie:true} : {}),
     remType:STATE.remType||"", remVal:STATE.remVal||"", remiseMotif:STATE.remGlobalMotif||"", remiseHorsSacVD:true,
@@ -13326,7 +13326,7 @@ function renderSuiviOperation() {
     let marge = 0, sansPA = 0, caConnu = 0; vs.forEach(v => { const m = margeVenteHT(v); marge += m.marge; sansPA += m.sansPA; caConnu += m.caConnu; });
     const nbJ = new Set(vs.map(v=>dateLocaleStr(new Date(v.date)))).size || 1;
     return {nbJ, ca: vs.reduce((s,v)=>s+(v.total||0),0), tickets: g.tickets, idv: g.idv, pm: g.pm, articles: g.articles, marge, sansPA, caConnu, taux: caConnu>0 ? marge/(caConnu/1.2)*100 : 0,
-      remise: vs.reduce((s,v)=>s+(parseFloat(v.remiseProg)||0),0), avecRemise: vs.filter(v=>(parseFloat(v.remiseProg)||0)>0).length}; };
+      remise: vs.reduce((s,v)=>s+(parseFloat(v.remiseProg)||0),0), avecRemise: vs.filter(v=>(parseFloat(v.remiseProg)||0)>0).length, offerts: vs.reduce((s,v)=>s+(parseInt(v.progOfferts)||0),0)}; };
   const A = agg(ouvertsOp), R = agg(ref);
   const pj = (x,k) => x[k]/x.nbJ;
   const ecart = (a,r,fmt,inv) => { if(!r) return ""; const p = Math.round((a-r)/Math.abs(r)*100); const bon = inv ? p<0 : p>0;
@@ -13352,7 +13352,8 @@ function renderSuiviOperation() {
     <table style="width:100%;border-collapse:collapse;font-size:13px;"><tr style="color:#888;font-size:11px;"><td></td><td style="padding:4px 8px;text-align:right;">Sans l'opération (rythme normal)</td><td style="padding:4px 8px;text-align:right;">Avec l'opération</td><td style="padding:4px 8px;text-align:right;">Différence</td></tr>
       ${T("Chiffre d'affaires TTC","ca",eur)}${T("Tickets","tickets",x=>Math.round(x))}${T("Articles vendus","articles",x=>Math.round(x))}${T("Marge HT","marge",eur)}
       <tr style="border-top:1px solid #f0ebee;"><td style="padding:6px 8px;color:#555;">Taux de marge sur la période</td><td style="padding:6px 8px;text-align:right;">${R.taux.toFixed(1)} %</td><td style="padding:6px 8px;text-align:right;font-weight:600;">${A.taux.toFixed(1)} %</td><td style="padding:6px 8px;text-align:right;font-weight:600;color:${A.taux>=R.taux?"#3b6d11":"#a32d2d"};">${A.taux-R.taux>=0?"+":""}${(A.taux-R.taux).toFixed(1)} pt</td></tr>
-      <tr style="border-top:1px solid #f0ebee;"><td style="padding:6px 8px;color:#555;">Remises Black Friday accordées</td><td style="padding:6px 8px;text-align:right;">—</td><td style="padding:6px 8px;text-align:right;font-weight:600;color:#a32d2d;">−${eur(A.remise)}</td><td></td></tr></table>
+      <tr style="border-top:1px solid #f0ebee;"><td style="padding:6px 8px;color:#555;">Remises accordées (${rp.nom||"opération"})</td><td style="padding:6px 8px;text-align:right;">—</td><td style="padding:6px 8px;text-align:right;font-weight:600;color:#a32d2d;">−${eur(A.remise)}</td><td></td></tr>
+      ${A.offerts?`<tr style="border-top:1px solid #f0ebee;"><td style="padding:6px 8px;color:#555;">🎁 Articles offerts (lots)</td><td style="padding:6px 8px;text-align:right;">—</td><td style="padding:6px 8px;text-align:right;font-weight:600;">${A.offerts} · moy. ${eur(A.remise/A.offerts)}</td><td></td></tr>`:""}</table>
     ${A.sansPA+R.sansPA?`<div style="font-size:11px;color:#888;margin-top:8px;">${A.sansPA+R.sansPA} article(s) vendus sans prix d'achat ne sont pas comptés dans la marge.</div>`:""}
   </div>`;
 }
