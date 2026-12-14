@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v353";
+const APP_VERSION = "v354";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3746,7 +3746,15 @@ function renderDepotVente() {
     html += `<div style="text-align:center;color:#aaa;padding:50px 20px;">Aucun dépôt enregistré pour le moment.</div>`;
   }
 
+  // v354 : articles vendus il y a plus de 6 semaines ET déjà payés en bon → masqués (et le dépôt entier s'il n'a plus rien d'autre)
+  const limiteArch = new Date(now); limiteArch.setDate(limiteArch.getDate()-42);
+  const estArchive = (lot, pid) => { const i = getVenteInfoArticleDepot(pid); return i.vendu && new Date(i.date) < limiteArch && articlesPayesDuLot(lot).has(pid); };
+  let nbLotsArchives = 0;
   lots.forEach(lot => {
+    const idsLot = [...new Set(lot.articleIds||[])];
+    const nbArch = idsLot.filter(pid => STATE.products.some(p=>p.id===pid) && estArchive(lot, pid)).length;
+    const toutArchive = nbArch>0 && idsLot.every(pid => !STATE.products.some(p=>p.id===pid) || estArchive(lot, pid));
+    if(toutArchive && !STATE._voirDepotsArchives) { nbLotsArchives++; return; }
     const joursEcoules = Math.floor((now - new Date(lot.dateDepot+"T00:00:00")) / 86400000);
     const echeanceAtteinte = now >= finDepot(lot);
     const articles = [...new Set(lot.articleIds||[])].map(pid => {
@@ -3777,7 +3785,8 @@ function renderDepotVente() {
       </div>
 
       <div style="border-top:0.5px solid #f0ebee;padding-top:8px;">
-        ${articles.map(a => {
+        ${nbArch && !STATE._voirDepotsArchives?`<div style="font-size:11px;color:#888;padding:4px 0;">🗄️ ${nbArch} article(s) vendu(s) il y a plus de 6 semaines, déjà payé(s) en bon : masqué(s).</div>`:""}
+        ${articles.filter(a => STATE._voirDepotsArchives || !(a.p && estArchive(lot, a.pid))).map(a => {
           if(!a.p) return `<div style="font-size:12px;color:#bbb;padding:4px 0;text-decoration:line-through;">Article retiré</div>`;
           if(a.venteInfo?.vendu) {
             return `<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;color:#3b6d11;">
@@ -3808,6 +3817,7 @@ function renderDepotVente() {
       ${peutGererArtisans() ? `<button onclick="supprimerDepot('${lot.id}')" style="width:100%;margin-top:10px;padding:7px;background:#fff;color:#a32d2d;border:1px solid #f0c8c8;border-radius:8px;cursor:pointer;font-size:12px;">🗑️ Supprimer ce dépôt (cette personne)</button>` : ""}
     </div>`;
   });
+  if(nbLotsArchives || STATE._voirDepotsArchives) html += `<div style="text-align:center;margin:6px 0 16px;"><button onclick="STATE._voirDepotsArchives=${!STATE._voirDepotsArchives};render()" class="btn-ghost" style="width:auto;padding:8px 14px;font-size:12px;">${STATE._voirDepotsArchives?"🙈 Masquer les ventes payées il y a plus de 6 semaines":"🗄️ Voir les "+nbLotsArchives+" dépôt(s) soldé(s) depuis plus de 6 semaines"}</button></div>`;
 
   return html;
 }
