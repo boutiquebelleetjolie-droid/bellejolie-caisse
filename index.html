@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v354";
+const APP_VERSION = "v355";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -14642,6 +14642,8 @@ const FAMILLES_ACCESSOIRES = [
 function familleArticle(nom, categorie) {
   const t = normStr(nom||""), c = normStr(categorie||"");
   if(/chau?s+ett?e|socquette|mi-?bas|\bsocks?\b/.test(t) || c==="chaussettes") return "chaussettes"; // toutes les chaussettes, même mal orthographiées ou rangées en catégorie Chaussettes
+  // v355 : un vêtement « avec » un accessoire (ex. « Pull avec foulard », « Robe + collier ») reste un vêtement
+  if(/^(pull|pullover|robe|top|tee|t-?shirt|chemise|chemisier|blouse|gilet|veste|manteau|doudoune|parka|trench|pantalon|jean|jupe|short|tunique|sweat|cardigan|combinaison|debardeur|body|kimono|poncho|ensemble|tailleur|caraco|polo|marini[eè]re)s?\b/.test(t)) return null;
   if(/echarpe|etole|snood|cheche|tour de cou/.test(t)) return "echarpes";
   if(/foulard|carre de soie|bandana|\bcarre\b/.test(t) || c==="foulards") return "foulards";
   if(/\bsacs?\b|pochette|banane|cabas|besace|cartable/.test(t) || c==="sacs") return "sacs";
