@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v352";
+const APP_VERSION = "v353";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3934,6 +3934,7 @@ function renderApp() {
       </div>
       <div style="font-size:12px;color:#888;">${STATE.vendeur.nom}</div>
       ${STATE.vendeur.id==="V1"?`<button onclick="showVendeurSettings()" style="background:none;border:1px solid #ddd;border-radius:6px;padding:3px 8px;font-size:11px;color:#666;">⚙️ PIN</button>`:""}
+      <button onclick="ouvrirDocsPartages()" title="Documents partagés entre les boutiques" style="background:none;border:1px solid #ddd;border-radius:6px;padding:3px 8px;font-size:11px;color:#666;">📁 Documents${(window._docsNonLus||0)?` <span style="background:#993556;color:#fff;border-radius:8px;padding:0 5px;">${window._docsNonLus}</span>`:""}</button>
       ${STATE.vendeur.id!=="V1"?`<button onclick="setState({showRegistreLecture:true})" title="Registre unique du personnel (à présenter en cas de contrôle)" style="background:none;border:1px solid #ddd;border-radius:6px;padding:3px 8px;font-size:11px;color:#666;">📋 Registre</button>`:""}
       ${STATE.vendeur.id==="V1"?`<button onclick="setState({showRegistrePersonnel:true})" style="background:none;border:1px solid #ddd;border-radius:6px;padding:3px 8px;font-size:11px;color:#666;">👥 Personnel</button>`:""}
       ${(peutGererBoutiques()||peutBasculerPonctuel())&&BOUTIQUES.length>1
@@ -3978,6 +3979,7 @@ function renderApp() {
   ${STATE.showHistoriqueArticle ? renderHistoriqueArticleModal() : ""}
   ${STATE.showRegistrePersonnel ? renderRegistrePersonnelModal() : ""}
   ${STATE.showRegistreLecture ? renderRegistreLectureModal() : ""}
+  ${STATE.showDocsPartages ? renderDocsPartages() : ""}
   ${STATE.showFusionArticles ? renderFusionArticlesModal() : ""}
   ${STATE.showVueBoutiques ? renderVueBoutiquesModal() : ""}
   ${STATE.showStockAutreBoutique ? renderStockAutreBoutiqueModal() : ""}
@@ -15989,6 +15991,106 @@ function tableRegistreHTML(l, stage, impr) {
   return `<table style="width:100%;border-collapse:collapse;"><thead><tr>${cols.map(c=>`<th ${th}>${c}</th>`).join("")}</tr></thead><tbody>${l.map((x,i)=>`<tr>${
     (stage ? [x.nom,x.orga,x.tuteur,x.lieu,x.entree,x.sortie] : [x.nom,x.nat,x.naiss,x.sexe,x.emploi,x.contrat,x.entree,x.sortie,x.titre]).map(v=>`<td ${td}>${v||"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
+
+// ── v353 : Documents partagés (Élodie dépose, l'équipe télécharge — Chartres et/ou Dreux) ──
+// Stockage dans Firestore : un index « bj_docs_partages » + le fichier découpé en morceaux de 700 Ko (base64).
+const DOCS_IDX = "bj_docs_partages", DOCS_CHUNK = 700000, DOCS_MAX = 15*1024*1024;
+function peutDeposerDocs() { return ["V1"].includes(STATE.vendeur?.id); }
+function nomBoutiqueCourt(id) { const b = (BOUTIQUES||[]).find(x=>x.id===id); return b ? (b.nom||"").replace(/^Belle\s*&\s*Jolie\s*[—-]\s*/,"") || (id==="boutique_1"?"Chartres":"Dreux") : id; }
+async function chargerDocsPartages() {
+  if(!_fbDb) throw new Error("Pas de connexion au cloud");
+  const d = await _fbDb.collection("bellejolie").doc(DOCS_IDX).get();
+  return d.exists ? (d.data().value||[]) : [];
+}
+function docsVisibles(l) { return l.filter(x => peutDeposerDocs() || !x.pour || x.pour==="toutes" || x.pour===BOUTIQUE_ID_ACTUEL); }
+window.ouvrirDocsPartages = async () => {
+  STATE.showDocsPartages = true; STATE._docs = STATE._docs || null; STATE._docsErr = ""; render();
+  try { const l = await chargerDocsPartages(); STATE._docs = l;
+    const vus = JSON.parse(localStorage.getItem("bj_docs_vus")||"[]"); localStorage.setItem("bj_docs_vus", JSON.stringify(l.map(x=>x.id)));
+    window._docsNonLus = 0; STATE._docsVusAvant = vus;
+  } catch(e) { STATE._docsErr = "Impossible de charger les documents (connexion ?)."; }
+  render();
+};
+async function verifierDocsNonLus() {
+  try { const l = docsVisibles(await chargerDocsPartages()); const vus = new Set(JSON.parse(localStorage.getItem("bj_docs_vus")||"[]"));
+    const n = l.filter(x=>!vus.has(x.id)).length; if(n !== (window._docsNonLus||0)) { window._docsNonLus = n; render(); } } catch(e) {}
+}
+setTimeout(verifierDocsNonLus, 15000); setInterval(verifierDocsNonLus, 10*60*1000);
+const tailleLisible = o => o>1048576 ? (o/1048576).toFixed(1).replace(".",",")+" Mo" : Math.max(1,Math.round(o/1024))+" Ko";
+function renderDocsPartages() {
+  const l = STATE._docs, vusAvant = new Set(STATE._docsVusAvant||[]);
+  const liste = l ? docsVisibles(l).sort((a,b)=>(b.date||"").localeCompare(a.date||"")) : null;
+  const ico = t => /pdf/.test(t)?"📕":/image/.test(t)?"🖼️":/sheet|excel|csv/.test(t)?"📊":/word|document/.test(t)?"📄":"📎";
+  return `<div class="modal-bg" onclick="if(event.target===this)setState({showDocsPartages:false})">
+    <div class="modal" style="max-width:620px;">
+      <div class="modal-header"><span style="font-weight:500;">📁 Documents partagés</span><button onclick="setState({showDocsPartages:false})" style="background:none;border:none;font-size:20px;cursor:pointer;">×</button></div>
+      <div class="modal-body">
+        ${peutDeposerDocs()?`<div style="background:#f9f3f6;border-radius:10px;padding:12px;margin-bottom:14px;">
+          <div style="font-weight:600;font-size:13px;margin-bottom:8px;">➕ Déposer un document</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">${[["toutes","Les deux boutiques"],...(BOUTIQUES||[]).map(b=>[b.id,nomBoutiqueCourt(b.id)])].map(([v,lbl])=>`<button onclick="STATE._docPour='${v}';render()" style="padding:5px 10px;border-radius:7px;border:none;cursor:pointer;font-size:12px;${(STATE._docPour||'toutes')===v?'background:#993556;color:#fff;font-weight:600;':'background:#fff;color:#555;'}">${lbl}</button>`).join("")}</div>
+          <input type="text" placeholder="Note pour l'équipe (facultatif)" value="${(STATE._docNote||'').replace(/"/g,'&quot;')}" oninput="STATE._docNote=this.value" style="width:100%;box-sizing:border-box;margin-bottom:8px;"/>
+          <input type="file" multiple onchange="deposerDocsPartages(this.files)" ${STATE._docEnvoi?"disabled":""} style="width:100%;"/>
+          <div style="font-size:11px;color:#888;margin-top:6px;">${STATE._docEnvoi?"⏳ "+STATE._docEnvoi:"PDF, Word, Excel, images… 15 Mo maximum par fichier."}</div>
+        </div>`:""}
+        ${STATE._docsErr?`<div style="color:#a32d2d;font-size:13px;">${STATE._docsErr}</div>`:""}
+        ${liste===null?`<div style="color:#888;font-size:13px;">Chargement…</div>`:!liste.length?`<div style="color:#aaa;text-align:center;padding:20px 0;">Aucun document pour le moment.</div>`:
+          liste.map(x=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f0ebee;">
+            <div style="font-size:22px;">${ico(x.type||"")}</div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:600;font-size:13px;word-break:break-word;">${x.nom}${!vusAvant.has(x.id)?` <span style="background:#993556;color:#fff;border-radius:6px;padding:0 6px;font-size:10px;">nouveau</span>`:""}</div>
+              <div style="font-size:11px;color:#888;">${tailleLisible(x.taille||0)} · ${new Date(x.date).toLocaleDateString("fr-FR")} · ${x.pour==="toutes"||!x.pour?"les deux boutiques":nomBoutiqueCourt(x.pour)}</div>
+              ${x.note?`<div style="font-size:12px;color:#555;margin-top:2px;">💬 ${x.note}</div>`:""}
+            </div>
+            <button onclick="telechargerDocPartage('${x.id}')" style="padding:7px 12px;border-radius:8px;border:none;background:#993556;color:#fff;cursor:pointer;font-size:12px;">⬇️ Télécharger</button>
+            ${peutDeposerDocs()?`<button onclick="supprimerDocPartage('${x.id}')" title="Supprimer" style="background:none;border:none;color:#a32d2d;cursor:pointer;font-size:16px;">🗑️</button>`:""}
+          </div>`).join("")}
+      </div>
+    </div>
+  </div>`;
+}
+const lireFichierB64 = f => new Promise((ok,ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]||""); r.onerror = () => ko(r.error); r.readAsDataURL(f); });
+window.deposerDocsPartages = async (files) => {
+  if(!peutDeposerDocs() || !files || !files.length) return;
+  const col = _fbDb.collection("bellejolie");
+  try {
+    for(const f of Array.from(files)) {
+      if(f.size > DOCS_MAX) { alert("« "+f.name+" » dépasse 15 Mo : il n'a pas été déposé."); continue; }
+      STATE._docEnvoi = "Envoi de « "+f.name+" »…"; render();
+      const b64 = await lireFichierB64(f), id = uid("DOC"), n = Math.ceil(b64.length/DOCS_CHUNK) || 1;
+      for(let i=0;i<n;i++) await col.doc("bj_doc_"+id+"_"+i).set({data:b64.slice(i*DOCS_CHUNK,(i+1)*DOCS_CHUNK), i, n});
+      const l = await chargerDocsPartages();
+      l.push({id, nom:f.name, type:f.type||"", taille:f.size, morceaux:n, date:new Date().toISOString(), pour:STATE._docPour||"toutes", note:(STATE._docNote||"").trim(), par:STATE.vendeur?.nom||""});
+      await col.doc(DOCS_IDX).set({value:l, maj:new Date().toISOString()});
+      STATE._docs = l; STATE._docsVusAvant = [...(STATE._docsVusAvant||[]), id];
+      localStorage.setItem("bj_docs_vus", JSON.stringify(l.map(x=>x.id)));
+    }
+    STATE._docNote = ""; if(typeof toast==="function") toast("✅ Document(s) déposé(s)");
+  } catch(e) { console.error("Dépôt document :", e); alert("❌ L'envoi a échoué (connexion ?). Réessaie."); }
+  STATE._docEnvoi = ""; render();
+};
+window.telechargerDocPartage = async (id) => {
+  const x = (STATE._docs||[]).find(d=>d.id===id); if(!x) return;
+  try {
+    if(typeof toast==="function") toast("⏳ Téléchargement…");
+    const col = _fbDb.collection("bellejolie"); let b64 = "";
+    for(let i=0;i<(x.morceaux||1);i++) { const d = await col.doc("bj_doc_"+id+"_"+i).get(); b64 += d.exists ? (d.data().data||"") : ""; }
+    const bin = atob(b64), arr = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([arr], {type:x.type||"application/octet-stream"}));
+    const a = document.createElement("a"); a.href = url; a.download = x.nom; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 60000);
+  } catch(e) { console.error("Téléchargement document :", e); alert("❌ Téléchargement impossible (connexion ?)."); }
+};
+window.supprimerDocPartage = async (id) => {
+  if(!peutDeposerDocs()) return;
+  const x = (STATE._docs||[]).find(d=>d.id===id); if(!x || !confirm("Supprimer « "+x.nom+" » pour toute l'équipe ?")) return;
+  try { const col = _fbDb.collection("bellejolie");
+    const l = (await chargerDocsPartages()).filter(d=>d.id!==id);
+    await col.doc(DOCS_IDX).set({value:l, maj:new Date().toISOString()});
+    for(let i=0;i<(x.morceaux||1);i++) await col.doc("bj_doc_"+id+"_"+i).delete();
+    STATE._docs = l; render();
+  } catch(e) { alert("❌ Suppression impossible (connexion ?)."); }
+};
+
 function renderRegistreLectureModal() {
   const r = lignesRegistreLegal();
   return `<div class="modal-bg" onclick="if(event.target===this)setState({showRegistreLecture:false})">
