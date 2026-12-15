@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v355";
+const APP_VERSION = "v356";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3990,6 +3990,7 @@ function renderApp() {
   ${STATE.showRegistrePersonnel ? renderRegistrePersonnelModal() : ""}
   ${STATE.showRegistreLecture ? renderRegistreLectureModal() : ""}
   ${STATE.showDocsPartages ? renderDocsPartages() : ""}
+  ${STATE._docApercu ? renderApercuDoc() : ""}
   ${STATE.showFusionArticles ? renderFusionArticlesModal() : ""}
   ${STATE.showVueBoutiques ? renderVueBoutiquesModal() : ""}
   ${STATE.showStockAutreBoutique ? renderStockAutreBoutiqueModal() : ""}
@@ -16053,6 +16054,7 @@ function renderDocsPartages() {
               <div style="font-size:11px;color:#888;">${tailleLisible(x.taille||0)} · ${new Date(x.date).toLocaleDateString("fr-FR")} · ${x.pour==="toutes"||!x.pour?"les deux boutiques":nomBoutiqueCourt(x.pour)}</div>
               ${x.note?`<div style="font-size:12px;color:#555;margin-top:2px;">💬 ${x.note}</div>`:""}
             </div>
+            ${/\.(xlsx|xls|csv|pdf|png|jpe?g|webp|txt)$/i.test(x.nom)?`<button onclick="voirDocPartage('${x.id}')" style="padding:7px 12px;border-radius:8px;border:1px solid #993556;background:#fff;color:#993556;cursor:pointer;font-size:12px;">👁️ Voir</button>`:""}
             <button onclick="telechargerDocPartage('${x.id}')" style="padding:7px 12px;border-radius:8px;border:none;background:#993556;color:#fff;cursor:pointer;font-size:12px;">⬇️ Télécharger</button>
             ${peutDeposerDocs()?`<button onclick="supprimerDocPartage('${x.id}')" title="Supprimer" style="background:none;border:none;color:#a32d2d;cursor:pointer;font-size:16px;">🗑️</button>`:""}
           </div>`).join("")}
@@ -16080,14 +16082,55 @@ window.deposerDocsPartages = async (files) => {
   } catch(e) { console.error("Dépôt document :", e); alert("❌ L'envoi a échoué (connexion ?). Réessaie."); }
   STATE._docEnvoi = ""; render();
 };
+const MIME_DOCS = {xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls:"application/vnd.ms-excel", csv:"text/csv",
+  docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc:"application/msword", pdf:"application/pdf",
+  png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg", webp:"image/webp", txt:"text/plain", pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"};
+const extDoc = x => (String(x.nom||"").split(".").pop()||"").toLowerCase();
+async function octetsDocPartage(x) {
+  const col = _fbDb.collection("bellejolie"); let b64 = "";
+  for(let i=0;i<(x.morceaux||1);i++) { const d = await col.doc("bj_doc_"+x.id+"_"+i).get(); b64 += d.exists ? (d.data().data||"") : ""; }
+  const bin = atob(b64), arr = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+// v356 : aperçu dans la caisse (Excel → tableau, PDF / image → nouvel onglet), utile sur un poste sans Excel
+function chargerSheetJS() { return window.XLSX ? Promise.resolve() : new Promise((ok,ko) => { const sc = document.createElement("script");
+  sc.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; sc.onload = ok; sc.onerror = () => ko(new Error("SheetJS")); document.head.appendChild(sc); }); }
+window.voirDocPartage = async (id) => {
+  const x = (STATE._docs||[]).find(d=>d.id===id); if(!x) return;
+  try {
+    if(typeof toast==="function") toast("⏳ Ouverture…");
+    const ext = extDoc(x), arr = await octetsDocPartage(x);
+    if(["xlsx","xls","csv"].includes(ext)) {
+      await chargerSheetJS();
+      const wb = XLSX.read(arr, {type:"array"});
+      STATE._docApercu = {nom:x.nom, feuilles: wb.SheetNames.map(n => ({nom:n, html: XLSX.utils.sheet_to_html(wb.Sheets[n], {header:"", footer:""})})), actif:0};
+      render(); return;
+    }
+    const url = URL.createObjectURL(new Blob([arr], {type: MIME_DOCS[ext] || x.type || "application/octet-stream"}));
+    const w = window.open(url, "_blank"); if(!w) alert("Autorise l'ouverture des fenêtres pour voir ce document, ou utilise ⬇️ Télécharger.");
+    setTimeout(()=>URL.revokeObjectURL(url), 120000);
+  } catch(e) { console.error("Aperçu document :", e); alert("❌ Aperçu impossible (connexion ?). Essaie ⬇️ Télécharger."); }
+};
+function renderApercuDoc() {
+  const a = STATE._docApercu; if(!a) return "";
+  const f = a.feuilles[a.actif] || a.feuilles[0];
+  return `<div class="modal-bg" style="z-index:100000;" onclick="if(event.target===this){STATE._docApercu=null;render()}">
+    <div class="modal" style="max-width:95vw;width:1100px;">
+      <div class="modal-header"><span style="font-weight:500;">👁️ ${a.nom}</span><button onclick="STATE._docApercu=null;render()" style="background:none;border:none;font-size:20px;cursor:pointer;">×</button></div>
+      <div class="modal-body">
+        ${a.feuilles.length>1?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">${a.feuilles.map((s,i)=>`<button onclick="STATE._docApercu.actif=${i};render()" style="padding:5px 12px;border-radius:7px;border:none;cursor:pointer;font-size:12px;${i===a.actif?'background:#993556;color:#fff;font-weight:600;':'background:#f5f0f2;color:#555;'}">${s.nom}</button>`).join("")}</div>`:""}
+        <div class="apercu-xlsx" style="overflow:auto;max-height:70vh;font-size:12px;">${f.html}</div>
+        <style>.apercu-xlsx table{border-collapse:collapse;}.apercu-xlsx td{border:1px solid #e5dce1;padding:5px 7px;vertical-align:top;white-space:pre-wrap;min-width:60px;max-width:420px;}.apercu-xlsx tr:first-child td{font-weight:600;}</style>
+      </div>
+    </div>
+  </div>`;
+}
 window.telechargerDocPartage = async (id) => {
   const x = (STATE._docs||[]).find(d=>d.id===id); if(!x) return;
   try {
     if(typeof toast==="function") toast("⏳ Téléchargement…");
-    const col = _fbDb.collection("bellejolie"); let b64 = "";
-    for(let i=0;i<(x.morceaux||1);i++) { const d = await col.doc("bj_doc_"+id+"_"+i).get(); b64 += d.exists ? (d.data().data||"") : ""; }
-    const bin = atob(b64), arr = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
-    const url = URL.createObjectURL(new Blob([arr], {type:x.type||"application/octet-stream"}));
+    const arr = await octetsDocPartage(x);
+    const url = URL.createObjectURL(new Blob([arr], {type: MIME_DOCS[extDoc(x)] || x.type || "application/octet-stream"}));
     const a = document.createElement("a"); a.href = url; a.download = x.nom; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url), 60000);
   } catch(e) { console.error("Téléchargement document :", e); alert("❌ Téléchargement impossible (connexion ?)."); }
