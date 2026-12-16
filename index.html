@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v358";
+const APP_VERSION = "v359";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -13215,7 +13215,10 @@ window.annulerDernierPassage = () => {
   const jour = dateLocaleStr(new Date()), l = (STATE.passages||[]).slice();
   for(let i=l.length-1;i>=0;i--) if(dateLocaleStr(new Date(l[i].t))===jour) { l.splice(i,1); setState({passages:l}); return; }
 };
+const BOUTIQUES_PASSAGES = ["boutique_2"]; // v359 : compteur de passages uniquement à Dreux
+function passagesActifs() { return BOUTIQUES_PASSAGES.includes(BOUTIQUE_ID_ACTUEL); }
 function renderCompteurPassages() {
+  if(!passagesActifs()) return "";
   const jour = dateLocaleStr(new Date()), ps = passagesDuJour(jour);
   const entrees = ps.filter(p=>p.type==="entree").length, sorties = ps.filter(p=>p.type==="sortie").length, tickets = ticketsDuJourPassages(jour);
   const tt = entrees ? Math.round(Math.min(tickets,entrees)/entrees*100) : null;
@@ -13237,6 +13240,7 @@ function renderCompteurPassages() {
   </div>`;
 }
 function renderTableauPassages() {
+  if(!passagesActifs()) return "";
   const jours = []; const d0 = new Date(); for(let i=0;i<14;i++){ const d=new Date(d0); d.setDate(d.getDate()-i); jours.push(dateLocaleStr(d)); }
   const lignes = jours.map(j => { const ps = passagesDuJour(j), e = ps.filter(p=>p.type==="entree").length, t = ticketsDuJourPassages(j);
     const r = {}; ps.filter(p=>p.type==="sortie").forEach(p=>{ r[p.raison||"autre"]=(r[p.raison||"autre"]||0)+1; });
