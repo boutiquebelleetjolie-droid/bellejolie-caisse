@@ -112,13 +112,13 @@ const BOUTIQUE_CONFIG = {
   // Données "globales" partagées entre boutiques (clients, avoirs, fidélité)
   // Données "locales" propres à cette boutique (ventes, stock, Z de caisse, réservations)
   DONNEES_GLOBALES: ["bj_clients","bj_avoirs","bj_promotions","bj_transferts","bj_clients_suppr","bj_avoirs_suppr","bj_vendeurs","bj_ejs_service","bj_ejs_template","bj_ejs_key","bj_lien_avis_google","bj_commission_artisan","bj_journal_emails","bj_quota_emails","bj_couturiere","bj_artisans_infos"],
-  DONNEES_LOCALES:  ["bj_products","bj_ventes","bj_caisse_jour","bj_reservations","bj_annul_lignes","bj_attente","bj_depots_vente","bj_depots_banque","bj_solde_depot_reporte","bj_mouvements_defectueux","bj_ouvertures","bj_registre_personnel","bj_sorties_especes"],
+  DONNEES_LOCALES:  ["bj_products","bj_ventes","bj_caisse_jour","bj_reservations","bj_annul_lignes","bj_attente","bj_depots_vente","bj_depots_banque","bj_solde_depot_reporte","bj_mouvements_defectueux","bj_ouvertures","bj_registre_personnel","bj_sorties_especes","bj_passages"],
 };
 
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v357";
+const APP_VERSION = "v358";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -1306,6 +1306,7 @@ const CLES_SYNC_TEMPS_REEL = {
   bj_ejs_service: "emailjsServiceId", bj_ejs_template: "emailjsTemplateId", bj_ejs_key: "emailjsPublicKey",
   bj_vendeurs: "__vendeurs__", // cas spécial : met à jour les codes PIN de VENDEURS, pas un champ STATE
   bj_registre_personnel: "registrePersonnel",
+  bj_passages: "passages",
   bj_lien_avis_google: "lienAvisGoogle",
   bj_transferts: "transferts",
   bj_ventes_suppr: "ventesSuppr",
@@ -2159,6 +2160,7 @@ let STATE = {
   soldeDepotReporte: ls("bj_solde_depot_reporte", 0),
   mouvementsDefectueux: ls("bj_mouvements_defectueux", []),
   registrePersonnel: ls("bj_registre_personnel", []),
+  passages: ls("bj_passages", []),
   lienAvisGoogle: ls("bj_lien_avis_google", ""),
   showRegistrePersonnel: false,
   editSalarieId: null,
@@ -2269,6 +2271,7 @@ function setState(patch) {
   if(patch.soldeDepotReporte !== undefined) lsSet("bj_solde_depot_reporte", STATE.soldeDepotReporte);
   if(patch.mouvementsDefectueux !== undefined) lsSet("bj_mouvements_defectueux", STATE.mouvementsDefectueux);
   if(patch.registrePersonnel !== undefined) lsSet("bj_registre_personnel", STATE.registrePersonnel);
+  if(patch.passages !== undefined) lsSet("bj_passages", STATE.passages);
   if(patch.lienAvisGoogle !== undefined) lsSet("bj_lien_avis_google", STATE.lienAvisGoogle);
   if(patch.ouvertures !== undefined) lsSet("bj_ouvertures", STATE.ouvertures);
   if(patch.reservations  !== undefined) lsSet("bj_reservations",  STATE.reservations);
@@ -5295,6 +5298,7 @@ window.importerDonnees = (input) => {
       if(data.soldeDepotReporte!==undefined) {STATE.soldeDepotReporte=data.soldeDepotReporte;lsSet("bj_solde_depot_reporte",data.soldeDepotReporte);}
       if(data.mouvementsDefectueux) {STATE.mouvementsDefectueux=data.mouvementsDefectueux;lsSet("bj_mouvements_defectueux",data.mouvementsDefectueux);}
       if(data.registrePersonnel) {STATE.registrePersonnel=data.registrePersonnel;lsSet("bj_registre_personnel",data.registrePersonnel);}
+      if(data.passages) {STATE.passages=data.passages;lsSet("bj_passages",data.passages);}
       if(data.retouches) {STATE.retouches=data.retouches;lsSet("bj_retouches",data.retouches);}
       if(data.releveTPE) {STATE.releveTPE=data.releveTPE;lsSet("bj_releve_tpe",data.releveTPE);}
       if(data.ouvertures) {STATE.ouvertures=data.ouvertures;lsSet("bj_ouvertures",data.ouvertures);}
@@ -5923,6 +5927,7 @@ function renderCaisse() {
 
     <!-- GAUCHE -->
     <div class="caisse-gauche" style="display:flex;flex-direction:column;gap:11px;overflow-y:auto;">
+      ${renderCompteurPassages()}
 
       <!-- Scan -->
       <div class="card">
@@ -13193,6 +13198,65 @@ function calculerRepartitionHoraire(weekday) {
 }
 
 // Widget "combien faire heure par heure" pour la journée en cours
+
+// ── v358 : Compteur de passages (entrées, sorties sans achat + raison) et taux de transformation ──
+const RAISONS_SANS_ACHAT = [["prix","💶 Prix"],["taille","📏 Taille manquante"],["style","👗 Pas trouvé son style"],["regarde","👀 Juste regardé"],["reviendra","🔁 Reviendra"],["autre","❓ Autre"]];
+function passagesDuJour(jour) { return (STATE.passages||[]).filter(p => dateLocaleStr(new Date(p.t))===jour); }
+function ticketsDuJourPassages(jour) { return (STATE.ventes||[]).filter(v => estTicketDeVente(v) && (v.total||0)>0 && dateLocaleStr(new Date(v.date))===jour).length; }
+function ajouterPassage(type, raison) {
+  const p = {id:uid("PAS"), t:new Date().toISOString(), type, ...(raison?{raison}:{}), v:STATE.vendeur?.id||""};
+  STATE._choixRaison = false;
+  setState({passages:[...(STATE.passages||[]), p].slice(-6000)});
+  if(typeof toast==="function") toast(type==="entree" ? "👋 Entrée comptée" : "🚪 Sortie sans achat notée");
+}
+window.ajouterEntree = () => ajouterPassage("entree");
+window.ajouterSortieSansAchat = (raison) => ajouterPassage("sortie", raison);
+window.annulerDernierPassage = () => {
+  const jour = dateLocaleStr(new Date()), l = (STATE.passages||[]).slice();
+  for(let i=l.length-1;i>=0;i--) if(dateLocaleStr(new Date(l[i].t))===jour) { l.splice(i,1); setState({passages:l}); return; }
+};
+function renderCompteurPassages() {
+  const jour = dateLocaleStr(new Date()), ps = passagesDuJour(jour);
+  const entrees = ps.filter(p=>p.type==="entree").length, sorties = ps.filter(p=>p.type==="sortie").length, tickets = ticketsDuJourPassages(jour);
+  const tt = entrees ? Math.round(Math.min(tickets,entrees)/entrees*100) : null;
+  const colTT = tt==null ? "#888" : tt>=35 ? "#3b6d11" : tt>=25 ? "#b26a00" : "#a32d2d";
+  return `<div class="card" style="padding:10px 12px;">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <button onclick="ajouterEntree()" style="flex:1;min-width:120px;padding:11px;border-radius:9px;border:none;background:#185fa5;color:#fff;font-size:14px;font-weight:600;cursor:pointer;">👋 Entrée +1</button>
+      <button onclick="STATE._choixRaison=!STATE._choixRaison;render()" style="flex:1;min-width:120px;padding:11px;border-radius:9px;border:1px solid #a32d2d;background:${STATE._choixRaison?'#fcebeb':'#fff'};color:#a32d2d;font-size:14px;font-weight:600;cursor:pointer;">🚪 Sortie sans achat</button>
+      <div style="font-size:12px;color:#555;line-height:1.5;min-width:150px;">
+        <b>${entrees}</b> entrée${entrees>1?"s":""} · <b>${tickets}</b> ticket${tickets>1?"s":""} · <b>${sorties}</b> sans achat<br>
+        Transformation : <b style="color:${colTT};">${tt==null?"—":tt+" %"}</b>
+        ${ps.length?` · <a href="#" onclick="event.preventDefault();annulerDernierPassage()" style="color:#888;font-size:11px;">annuler le dernier</a>`:""}
+      </div>
+    </div>
+    ${STATE._choixRaison?`<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+      <span style="font-size:12px;color:#888;align-self:center;">Pourquoi ?</span>
+      ${RAISONS_SANS_ACHAT.map(([k,l])=>`<button onclick="ajouterSortieSansAchat('${k}')" style="padding:7px 10px;border-radius:8px;border:1px solid #e8d8de;background:#fff;cursor:pointer;font-size:12px;">${l}</button>`).join("")}
+    </div>`:""}
+  </div>`;
+}
+function renderTableauPassages() {
+  const jours = []; const d0 = new Date(); for(let i=0;i<14;i++){ const d=new Date(d0); d.setDate(d.getDate()-i); jours.push(dateLocaleStr(d)); }
+  const lignes = jours.map(j => { const ps = passagesDuJour(j), e = ps.filter(p=>p.type==="entree").length, t = ticketsDuJourPassages(j);
+    const r = {}; ps.filter(p=>p.type==="sortie").forEach(p=>{ r[p.raison||"autre"]=(r[p.raison||"autre"]||0)+1; });
+    return {j, e, t, s: ps.filter(p=>p.type==="sortie").length, r}; }).filter(x => x.e || x.s);
+  if(!lignes.length) return `<div style="background:#fafafa;border:0.5px solid #ebebeb;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:#888;">🚶 <b>Passages & transformation</b> : pas encore de comptage. Utilisez les boutons « 👋 Entrée +1 » et « 🚪 Sortie sans achat » sur l'écran Caisse.</div>`;
+  const tot = lignes.reduce((a,x)=>{a.e+=x.e;a.t+=x.t;a.s+=x.s;RAISONS_SANS_ACHAT.forEach(([k])=>a.r[k]=(a.r[k]||0)+(x.r[k]||0));return a;},{e:0,t:0,s:0,r:{}});
+  const pct = (t,e) => e ? Math.round(Math.min(t,e)/e*100)+" %" : "—";
+  const td = 'style="padding:5px 6px;border-bottom:1px solid #f0ebee;text-align:center;"';
+  const fj = j => new Date(j+"T12:00").toLocaleDateString("fr-FR",{weekday:"short",day:"2-digit",month:"2-digit"});
+  return `<div style="background:#fafafa;border:0.5px solid #ebebeb;border-radius:10px;padding:10px 12px;margin-bottom:12px;">
+    <div style="font-weight:500;font-size:12px;color:#666;margin-bottom:6px;">🚶 Passages & transformation — 14 derniers jours</div>
+    <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <tr style="background:#f5f0f2;"><th ${td}>Jour</th><th ${td}>Entrées</th><th ${td}>Tickets</th><th ${td}>Transfo.</th><th ${td}>Sans achat</th>${RAISONS_SANS_ACHAT.map(([,l])=>`<th ${td}>${l}</th>`).join("")}</tr>
+      ${lignes.map(x=>`<tr><td ${td}>${fj(x.j)}</td><td ${td}>${x.e}</td><td ${td}>${x.t}</td><td ${td}><b>${pct(x.t,x.e)}</b></td><td ${td}>${x.s}</td>${RAISONS_SANS_ACHAT.map(([k])=>`<td ${td}>${x.r[k]||""}</td>`).join("")}</tr>`).join("")}
+      <tr style="font-weight:600;background:#f9f3f6;"><td ${td}>Total</td><td ${td}>${tot.e}</td><td ${td}>${tot.t}</td><td ${td}>${pct(tot.t,tot.e)}</td><td ${td}>${tot.s}</td>${RAISONS_SANS_ACHAT.map(([k])=>`<td ${td}>${tot.r[k]||""}</td>`).join("")}</tr>
+    </table></div>
+    <div style="font-size:10px;color:#aaa;margin-top:4px;">Transformation = tickets ÷ entrées (objectif : 35 % et plus). Seuls les jours comptés apparaissent.</div>
+  </div>`;
+}
+
 function renderPaceHoraireWidget() {
   const now = new Date();
   const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
@@ -13840,6 +13904,7 @@ function renderStats() {
     `:""}
 
     ${per==="jour"?renderPaceHoraireWidget():""}
+    ${per==="jour"?renderTableauPassages():""}
     ${per==="semaine"?renderPaceWidget("semaine"):""}
     ${per==="mois"?renderPaceWidget("mois"):""}
 
