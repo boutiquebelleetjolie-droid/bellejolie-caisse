@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v356";
+const APP_VERSION = "v357";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -13273,6 +13273,12 @@ function renderPaceHoraireWidget() {
 }
 
 // ── Nombre de tickets : semaine, mois, année (et même période l'an dernier) ──
+// v357 : montant réellement sorti du tiroir pour un remboursement espèces = montant remboursé enregistré
+// (net des remises et des articles repris en échange), et non le prix brut des articles retournés.
+function montantRembEspeces(v) {
+  if(v && v.montantRembourse!=null && !isNaN(parseFloat(v.montantRembourse))) return Math.abs(parseFloat(v.montantRembourse));
+  return (v?.panier||[]).filter(x=>x.retour&&!x.avoirId).reduce((ss,i)=>ss+i.price*i.qty,0);
+}
 function estTicketDeVente(v) { return v && !v.test && !v.annulee && !v.correctionManuelle && v.payMode!=="avoir_cree" && v.payMode!=="remboursement_especes"; }
 // Analyse du créneau 12h-15h les mardis et jeudis (choix de l'heure de fermeture du midi)
 function renderAnalyseMidi() {
@@ -19218,7 +19224,7 @@ function renderCaisseJour() {
   // d'avoir ne fait sortir aucune espèce du tiroir : ça ne doit jamais être compté ici.
   const retours = ventesJour
     .filter(v=>v.payMode==="remboursement_especes")
-    .reduce((s,v)=>s+v.panier.filter(x=>x.retour&&!x.avoirId).reduce((ss,i)=>ss+i.price*i.qty,0),0);
+    .reduce((s,v)=>s+montantRembEspeces(v),0);
   const annulJour = (STATE.annulLignes||[]).filter(a=>new Date(a.date).toDateString()===zDate.toDateString());
   const totalAnnul = annulJour.reduce((s,a)=>s+a.prix*a.qty,0);
   const paniersVidesJour = (STATE.panierVides||[]).filter(p=>new Date(p.date).toDateString()===zDate.toDateString());
@@ -19553,7 +19559,7 @@ window.updateFermetureTotal = () => {
   const especes = payM["especes"]||0;
   const retours = ventesJour
     .filter(v=>v.payMode==="remboursement_especes")
-    .reduce((s,v)=>s+v.panier.filter(x=>x.retour&&!x.avoirId).reduce((ss,i)=>ss+i.price*i.qty,0),0);
+    .reduce((s,v)=>s+montantRembEspeces(v),0);
   const totalOuvBrut = Object.entries(STATE.fondOuverture||{}).reduce((s,[k,v])=>{const val=parseFloat(k.replace("ouv_","").replace("_","."));return s+val*(parseInt(v)||0);},0);
   const ouvertureJour = (STATE.ouvertures||{})[zDateStr] || null;
   const totalOuv = totalOuvBrut || ouvertureJour?.totalOuv || FOND_RESERVE;
@@ -19643,7 +19649,7 @@ window.cloturerCaisse = (targetDateStr) => {
   const totalFer=Object.entries(STATE.fondFermeture||{}).reduce((s,[k,v])=>{const val=parseFloat(k.replace("fer_","").replace("_","."));return s+val*(parseInt(v)||0);},0);
   const sortiesCl = sortiesEspecesDuJour(dateStr), sortiesTotal = totalSortiesJour(dateStr);
   const sortiesAvant = sortiesAvantComptage(dateStr);
-  const retoursEsp = ventesJour.filter(v=>v.payMode==="remboursement_especes").reduce((s,v)=>s+v.panier.filter(x=>x.retour&&!x.avoirId).reduce((ss,i)=>ss+i.price*i.qty,0),0);
+  const retoursEsp = ventesJour.filter(v=>v.payMode==="remboursement_especes").reduce((s,v)=>s+montantRembEspeces(v),0);
   const aDeposer=Math.max(0,totalFer-FOND_RESERVE-(sortiesTotal-sortiesAvant));
   const ecart=totalFer-(totalOuv+especes-retoursEsp-sortiesAvant);
   // v272 : écart de caisse de plus de 1 € → la clôture doit être validée par Élodie (code envoyé par mail)
