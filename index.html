@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v359";
+const APP_VERSION = "v360";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -2597,6 +2597,7 @@ function renderLogin() {
         <div style="font-size:14px;color:#888;margin-top:6px;">Choisissez votre profil</div>
         ${BOUTIQUES.length>1 && localStorage.getItem("bj_bascule_gerante")==="1" ? `<button onclick="basculerBoutique()" style="margin-top:8px;background:none;border:1px solid #ddd;border-radius:8px;padding:5px 12px;font-size:12px;color:#666;cursor:pointer;">⇄ Passer sur ${(BOUTIQUES.find(b=>b.id!==BOUTIQUE_ID_ACTUEL)||{nom:""}).nom.replace("Belle & Jolie — ","")}</button>` : ""}
       </div>
+      ${passagesActifs()?`<div style="margin:-12px 0 18px;">${renderCompteurPassages()}</div>`:""}
       <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">
         ${VENDEURS.map(v=>`
           <div onclick="selectVendeur('${v.id}')" data-vid="${v.id}"
