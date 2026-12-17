@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v363";
+const APP_VERSION = "v364";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -6999,6 +6999,12 @@ window.utiliserAvoirId = (avoirId) => {
     return;
   }
   if(avoir.typeAvoir==="bienvenue" || avoir.typeAvoir==="anniversaire") {
+    // v364 : un seul bon offert (bienvenue OU anniversaire) par ticket : non cumulables
+    const dejaOffert = (STATE.panier||[]).filter(x => x.avoirId && x.avoirId!==avoir.id).map(x => (STATE.avoirs||[]).find(a=>a.id===x.avoirId)).find(a => a && (a.typeAvoir==="bienvenue" || a.typeAvoir==="anniversaire"));
+    if(dejaOffert) {
+      alert("⚠️ Un seul bon offert par achat : le "+(dejaOffert.typeAvoir==="bienvenue"?"bon de bienvenue":"bon anniversaire")+" est déjà utilisé sur ce ticket.\n\nLe bon de bienvenue et le bon anniversaire ne sont pas cumulables. La cliente pourra utiliser l'autre bon lors d'un prochain achat.");
+      return;
+    }
     // v325 : seuil de 20 € calculé HORS vide dressing (et hors dépôt-vente, retours, bons)
     const sousTotal = (STATE.panier||[]).filter(x => !x.avoirId && !x.retour && !(typeof estVideDressingMagasin==="function" && estVideDressingMagasin(x)) && !(typeof estLigneDepot==="function" && estLigneDepot(x)))
       .reduce((t,x) => t + (parseFloat(x.price)||0)*(x.qty||1), 0);
