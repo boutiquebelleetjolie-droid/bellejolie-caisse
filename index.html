@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v362";
+const APP_VERSION = "v363";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -7692,13 +7692,14 @@ function renderTicketModal() {
             </div>
           `).join("")}
           ${(()=>{
-            const ligneAvoir = v.panier.find(x=>x.avoirId);
-            const avoirLigne = ligneAvoir || (v.avoirsPayes?.length?{price:v.avoirsPayes[0].montant, code:v.avoirsPayes[0].code}:null);
-            const avoirRef = ligneAvoir ? (STATE.avoirs||[]).find(a=>a.id===ligneAvoir.avoirId) : null;
-            const codeAvoir = avoirRef?.code || avoirLigne?.code;
-            if(avoirLigne) return `<div style="font-size:11px;color:#185fa5;font-weight:500;margin-top:2px;">${labelTypeAvoir(avoirRef?.typeAvoir, avoirRef?.source)} : ${eur(avoirLigne.price)}${codeAvoir?" (code "+codeAvoir+")":""}</div>`;
-            if(v.mixed) return `<div style="font-size:11px;color:#555;margin-top:2px;">${(v.pays||[]).map(p=>mL[p.mode]+": "+eur(parseFloat(p.montant||0))).join(" + ")}</div>`;
-            return `<div style="font-size:11px;color:#555;margin-top:2px;">Règlement : ${mL[v.payMode]||v.payMode}</div>`;
+            // v363 : TOUS les bons utilisés sont listés (avant : seul le 1er apparaissait), puis le règlement du reste
+            const lignesAv = v.panier.filter(x=>x.avoirId);
+            const bons = lignesAv.length ? lignesAv.map(l => { const r = (STATE.avoirs||[]).find(a=>a.id===l.avoirId); return {lbl:labelTypeAvoir(r?.typeAvoir, r?.source), m:l.price*(l.qty||1), code:r?.code||l.code}; })
+              : (v.avoirsPayes||[]).map(a => ({lbl:labelTypeAvoir(), m:a.montant, code:a.code}));
+            const htmlBons = bons.map(b => `<div style="font-size:11px;color:#185fa5;font-weight:500;margin-top:2px;">${b.lbl} : -${eur(b.m)}${b.code?" (code "+b.code+")":""}</div>`).join("");
+            const regl = !(v.total>0) ? "" : v.mixed ? `<div style="font-size:11px;color:#555;margin-top:2px;">${(v.pays||[]).map(p=>mL[p.mode]+": "+eur(parseFloat(p.montant||0))).join(" + ")}</div>`
+              : `<div style="font-size:11px;color:#555;margin-top:2px;">Règlement : ${mL[v.payMode]||v.payMode}</div>`;
+            return htmlBons + regl;
           })()}
           ${htmlMentionMarge(v,9)}
           <div style="border-top:1px dashed #ccc;margin:6px 0;"></div>
