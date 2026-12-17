@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v361";
+const APP_VERSION = "v362";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -10826,6 +10826,38 @@ async function synchroFicheAutreBoutique(avant, apres) {
   await _fbDb.collection("bellejolie").doc(cle).set({value:nl, maj:maint, device: DEVICE_ID+"@"+BOUTIQUE_ID_ACTUEL});
   try { if(typeof toast==="function") toast("✅ Fiche mise à jour aussi à "+bDest.nom.replace(/^Belle & Jolie — /,"")); } catch(e) {}
 }
+
+// v362 : passer UNE seule couleur d'une référence en vide dressing → nouvelle fiche dédiée (stock de cette couleur déplacé)
+function renderSplitCouleurVD(f) {
+  const o = STATE._splitVD || {};
+  if(!o.ouvert) return '<button type="button" onclick="STATE._splitVD={ouvert:true};render()" style="width:100%;margin-bottom:10px;background:#fff;border:1px dashed #d9a066;color:#854f0b;border-radius:7px;padding:7px;font-size:12px;cursor:pointer;">🏷️ Passer une seule couleur en vide dressing…</button>';
+  const p = STATE.products.find(x=>x.id===STATE.editProdId) || {};
+  const qteCouleur = c => Object.entries(p.stockVariantes||{}).filter(([k])=>k.endsWith("_"+c)).reduce((t,[,v])=>t+(parseInt(v)||0),0);
+  return '<div style="background:#fffaf3;border:1px solid #f0d6b8;border-radius:8px;padding:10px;margin-bottom:10px;">'
+    +'<div style="font-size:12px;color:#854f0b;font-weight:600;margin-bottom:6px;">🏷️ Une couleur en vide dressing</div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">'+(p.couleurs||[]).map(c=>'<button type="button" onclick="STATE._splitVD.couleur=\''+String(c).replace(/'/g,"\\'")+'\';render()" style="padding:5px 10px;border-radius:7px;border:none;cursor:pointer;font-size:12px;'+(o.couleur===c?'background:#993556;color:#fff;font-weight:600;':'background:#fff;color:#555;border:1px solid #eee;')+'">'+c+' ('+qteCouleur(c)+')</button>').join("")+'</div>'
+    +'<div style="display:flex;gap:8px;align-items:center;"><input type="text" inputmode="decimal" placeholder="Prix vide dressing (€)" value="'+(o.prix||'')+'" oninput="STATE._splitVD.prix=this.value" style="flex:1;"/>'
+    +'<button type="button" onclick="separerCouleurVD()" style="padding:8px 12px;border-radius:7px;border:none;background:#854f0b;color:#fff;cursor:pointer;font-size:12px;">Créer la fiche</button>'
+    +'<button type="button" onclick="STATE._splitVD=null;render()" style="padding:8px;border:none;background:none;color:#888;cursor:pointer;">✕</button></div>'
+    +'<div style="font-size:11px;color:#888;margin-top:6px;">Le stock de cette couleur part sur une nouvelle fiche « vide dressing » (ancien prix barré). Les autres couleurs restent au prix normal. Pense à réimprimer les étiquettes de cette couleur.</div></div>';
+}
+window.separerCouleurVD = () => {
+  const o = STATE._splitVD || {}, p = STATE.products.find(x=>x.id===STATE.editProdId);
+  if(!p || !o.couleur) { alert("Choisis la couleur."); return; }
+  const prix = parseFloat(String(o.prix||"").replace(",","."));
+  if(!(prix>0)) { alert("Indique le prix vide dressing."); return; }
+  const c = o.couleur, svA = {...(p.stockVariantes||{})}, svN = {};
+  Object.keys(svA).forEach(k => { if(k.endsWith("_"+c)) { svN[k] = parseInt(svA[k])||0; delete svA[k]; } });
+  const qte = Object.values(svN).reduce((t,v)=>t+v,0);
+  if(!confirm("Créer une fiche vide dressing pour « "+p.name+" » couleur "+c+" ("+qte+" pièce"+(qte>1?"s":"")+") à "+eur(prix)+" ?")) return;
+  const nouvelle = {...p, id:uid("P"), name:p.name+" — "+c, couleurs:[c], stockVariantes:svN, stock:qte, reserveQty:0,
+    videDressing:true, prixAvantVD:p.prixAvantVD||p.price, prixVD:prix, price:prix,
+    barcode:(typeof genBC==="function"?genBC():""), ref:(p.ref?p.ref+"-VD":""), copieDe:null, splitDe:p.id, creeLe:new Date().toISOString(), majLe:new Date().toISOString()};
+  const origine = {...p, couleurs:(p.couleurs||[]).filter(x=>x!==c), stockVariantes:svA, stock:Math.max(0,(p.stock||0)-qte), majLe:new Date().toISOString()};
+  STATE._splitVD = null;
+  setState({products: STATE.products.map(x=>x.id===p.id?origine:x).concat([nouvelle]), editProdId:null, prodForm:null, showProdModal:false});
+  if(typeof toast==="function") toast("✅ Fiche vide dressing créée : "+nouvelle.name);
+};
 // v298 : « vide dressing » pour un article du magasin : nouveau prix, ancien prix gardé (barré sur l'étiquette), hors Black Friday
 window.basculerVideDressingFiche = (on) => {
   const f = STATE.prodForm; if(!f) return;
@@ -11149,6 +11181,7 @@ function renderProdModal() {
     +'<div><label style="font-size:12px;color:#888;display:block;margin-bottom:3px;">Catégorie</label><select onchange="STATE.prodForm.category=this.value;render()" style="width:100%;box-sizing:border-box;margin-bottom:6px;"><option></option>'+catHTML+'</select>'      +(['Robes','Hauts','Pantalons','Jupes','Shorts','Vestes','Manteaux','Pulls & Gilets','Ensembles','Combinaisons'].includes(f.category)?'<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#555;cursor:pointer;margin-bottom:10px;"><input type="checkbox" '+(f.grandeTaille?'checked':'')+' onchange="STATE.prodForm.grandeTaille=this.checked" style="width:16px;height:16px;"/> Grande taille (à partir du 42/44)</label>':'<div style="margin-bottom:6px;"></div>')      +(!["V1","V3"].includes(STATE.vendeur?.id) && STATE.editProdId ? (f.videDressing?'<div style="font-size:12px;color:#854f0b;background:#fff3e8;border-radius:7px;padding:6px 10px;margin-bottom:10px;">🏷️ Article en vide dressing</div>':'') : '')
       +(!["V1","V3"].includes(STATE.vendeur?.id) && STATE.editProdId ? '' : '<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#854f0b;cursor:pointer;margin-bottom:6px;background:#fff3e8;border-radius:7px;padding:6px 10px;"><input type="checkbox" '+(f.videDressing?'checked':'')+' onchange="basculerVideDressingFiche(this.checked)" style="width:16px;height:16px;"/> 🏷️ Vide dressing (prix de déstockage, hors Black Friday)</label>'
       +(f.videDressing?'<div style="display:flex;gap:10px;align-items:flex-end;margin-bottom:10px;background:#fffaf3;border-radius:7px;padding:8px 10px;"><div><div style="font-size:11px;color:#888;">Ancien prix</div><div style="font-size:15px;color:#aaa;text-decoration:line-through;">'+eur(parseFloat(String(f.prixAvantVD||f.price||0).replace(",","."))||0)+'</div></div><div style="flex:1;"><label style="font-size:11px;color:#854f0b;display:block;margin-bottom:3px;">Prix vide dressing (€)</label><input type="text" inputmode="decimal" value="'+(f.prixVD||'')+'" oninput="STATE.prodForm.prixVD=this.value" placeholder="ex : 10" style="width:100%;box-sizing:border-box;font-weight:600;"/></div></div>':''))
+      +(["V1","V3"].includes(STATE.vendeur?.id) && STATE.editProdId && !f.videDressing && (f.couleurs||[]).length>1 ? renderSplitCouleurVD(f) : '')
       +''
       // v298 : Octobre Rose retiré de la fiche (opération terminée)
       +'<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#6a3d9a;cursor:pointer;margin-bottom:6px;background:#f3e8fc;border-radius:7px;padding:6px 10px;"><input type="checkbox" '+(f.artisanat?'checked':'')+' onchange="STATE.prodForm.artisanat=this.checked;render()" style="width:16px;height:16px;"/> 🎨 Produit d\'artisan</label>'
