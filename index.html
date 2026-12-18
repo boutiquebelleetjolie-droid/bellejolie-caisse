@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v366";
+const APP_VERSION = "v367";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -9454,7 +9454,7 @@ function renderHistoriqueArticleModal() {
   if(!p) return "";
   const evenements = [];
   (STATE.ventes||[]).forEach(v=>{
-    if(v.test) return;
+    if(v.test || v.annulee) return; // v367 : les ventes annulées n'apparaissent plus dans l'historique de l'article
     (v.panier||[]).forEach(it=>{
       if((it.prodIdOriginal||it.id)!==p.id) return;
       evenements.push({
