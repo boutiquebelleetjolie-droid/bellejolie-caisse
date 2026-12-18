@@ -118,7 +118,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v365";
+const APP_VERSION = "v366";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -5392,6 +5392,8 @@ function estLigneCadeauOuService(x) {
   return !!(p && (p.isChequeCadeau || p.isService || /ch[eè]que cadeau|carte cadeau/i.test(p.category||"")));
 }
 function estLigneDepot(x) { return !!x && (!!x.depotVente || /^DEPOT-/.test(String(x.ref||""))); }
+// v366 : article d'artisan dans un panier / une vente : exclu des remises globales (flyer, fidélité, remise panier…)
+function estArtisanLigneVente(x) { if(!x || x.avoirId) return false; const p = (STATE.products||[]).find(q=>q.id===(x.prodIdOriginal||String(x.id||"").replace(/^R_/,""))); return estLigneArtisan(x, p); }
 function calcPanier() {
   const panier = STATE.panier;
   // Achats en positif, retours en négatif
@@ -5399,6 +5401,7 @@ function calcPanier() {
   let stTotal = 0;
   let stTotalSansRemise = 0; // base pour la fidélité (-20% uniquement sur articles plein tarif)
   let stDepot = 0; // articles en dépôt-vente : exclus des remises globales
+  let stArtisan = 0; // v366 : articles d'artisans : exclus des remises globales
   let stExcluRem = 0; // v344 : sacs et vide dressing du magasin : exclus de la remise sur le panier
   panier.forEach(x=>{
     const aRemiseArt = !x.retour && (parseFloat(x.remise||0)>0 || x._promoAuto);
@@ -5409,6 +5412,7 @@ function calcPanier() {
     const mt = x.retour ? -puNet*x.qty : puNet*x.qty;
     stTotal += mt;
     if(estLigneDepot(x)) { stDepot += mt; return; }
+    if(!x.retour && estArtisanLigneVente(x)) { stArtisan += mt; return; }
     if(!x.retour && (estArticleSac(x) || estVideDressingMagasin(x))) stExcluRem += mt;
     // Exclure les articles déjà en promo de la base fidélité
     if(!x.retour && !aRemiseArt) stTotalSansRemise += puNet*x.qty;
@@ -5455,7 +5459,7 @@ function calcPanier() {
       lsSet("bj_clients", STATE.clients);
     }
   }
-  const stHorsDepot = Math.max(0, stTotal - stDepot);
+  const stHorsDepot = Math.max(0, stTotal - stDepot - stArtisan);
   const baseRemPanier = Math.max(0, stHorsDepot - stExcluRem); // v344 : remise panier hors dépôt, sac et vide dressing
   const remGlobal = STATE.remVal
     ? (STATE.remType==="pct" ? baseRemPanier*(parseFloat(STATE.remVal)/100) : Math.min(parseFloat(STATE.remVal)||0, baseRemPanier))
@@ -6591,8 +6595,8 @@ function calculerPrixPayeReel(venteOrigine, ligneOrigine) {
   const remArticle = ligneOrigine.remiseType==="pct" ? ligneOrigine.price*(parseFloat(ligneOrigine.remise||0)/100)
                     : ligneOrigine.remiseType==="eur" ? parseFloat(ligneOrigine.remise||0)/ligneOrigine.qty : 0;
   const puApresRemiseArticle = Math.max(0, ligneOrigine.price - remArticle);
-  if(estLigneDepot(ligneOrigine)) return +puApresRemiseArticle.toFixed(2); // dépôt-vente : aucune remise globale
-  const sousTotalVente = (venteOrigine.panier||[]).filter(x=>!x.retour&&!x.avoirId&&!estLigneDepot(x)).reduce((s,i)=>{
+  if(estLigneDepot(ligneOrigine) || estArtisanLigneVente(ligneOrigine)) return +puApresRemiseArticle.toFixed(2); // dépôt-vente et artisans (v366) : aucune remise globale
+  const sousTotalVente = (venteOrigine.panier||[]).filter(x=>!x.retour&&!x.avoirId&&!estLigneDepot(x)&&!estArtisanLigneVente(x)).reduce((s,i)=>{
     const r = i.remiseType==="pct" ? i.price*(parseFloat(i.remise||0)/100) : i.remiseType==="eur" ? parseFloat(i.remise||0)/i.qty : 0;
     return s+Math.max(0,i.price-r)*i.qty;
   },0);
@@ -6606,7 +6610,7 @@ function calculerPrixPayeReel(venteOrigine, ligneOrigine) {
   // v344 : la remise sur le panier ne porte plus sur les sacs ni le vide dressing du magasin
   const horsRem = l => estArticleSac(l) || estVideDressingMagasin(l);
   const remPanier = venteOrigine.remiseHorsSacVD ? (parseFloat(venteOrigine.remise)||0) : 0;
-  const baseRemPanierV = remPanier>0 ? (venteOrigine.panier||[]).filter(x=>!x.retour&&!x.avoirId&&!estLigneDepot(x)&&!horsRem(x)).reduce((s,i)=>s+puNetLigne(i)*(i.qty||1),0) : 0;
+  const baseRemPanierV = remPanier>0 ? (venteOrigine.panier||[]).filter(x=>!x.retour&&!x.avoirId&&!estLigneDepot(x)&&!estArtisanLigneVente(x)&&!horsRem(x)).reduce((s,i)=>s+puNetLigne(i)*(i.qty||1),0) : 0;
   const tauxRemPanier = baseRemPanierV>0 && !horsRem(ligneOrigine) ? remPanier/baseRemPanierV : 0;
   const autres = (venteOrigine.remiseHorsSacVD ? 0 : (parseFloat(venteOrigine.remise)||0)) + (parseFloat(venteOrigine.remiseFid)||0) + (parseFloat(venteOrigine.remiseChaussures)||0) + (baseProg>0 ? 0 : remProg);
   const tauxGlobal = (sousTotalVente>0 ? autres/sousTotalVente : 0) + tauxRemPanier;
