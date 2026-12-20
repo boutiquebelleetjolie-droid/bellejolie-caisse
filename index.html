@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v380";
+const APP_VERSION = "v381";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -7322,6 +7322,25 @@ const CSS_CARTE_CADEAU = `
   .cc-qr img{width:13mm;height:13mm;display:block;border:0.2mm solid #eee;border-radius:1mm;margin-bottom:0.5mm}
   .cc-adr{font-size:2.4mm;color:#999;margin-top:2mm}
 `;
+const CSS_CARTE_CARREE = `
+  .cc{width:120mm;height:120mm;border-width:0.6mm;border-radius:2.5mm}
+  .cc-in{inset:2.5mm;padding:3.5mm 5mm 2.5mm}
+  .cc-coin{width:11mm;height:11mm}
+  .cc-logo{height:19mm;margin-bottom:1.5mm}
+  .cc-tag{font-size:1.8mm;letter-spacing:0.35mm;margin-bottom:1.2mm}
+  .cc-orn{font-size:2.6mm;gap:2mm} .cc-orn i{width:14mm}
+  .cc-titre{font-size:6.2mm;letter-spacing:1.1mm;margin-top:1.2mm}
+  .cc-montant{font-size:15mm;margin:0.5mm 0 1mm}
+  .cc-phrase{font-size:3.1mm}
+  .cc-perso{gap:5mm;margin:4mm 0 2mm;font-size:2.6mm}
+  .cc-bas{gap:3mm}
+  .cc-lab{font-size:1.8mm} .cc-val{font-size:2.9mm;margin-bottom:1mm}
+  .cc-code{font-size:3.2mm;letter-spacing:0.2mm}
+  .cc-bc svg{width:40mm;height:9mm}
+  .cc-rs-t{font-size:1.9mm} .cc-qr{gap:1.5mm} .cc-qr div{font-size:1.6mm}
+  .cc-qr img{width:9.5mm;height:9.5mm}
+  .cc-adr{font-size:1.8mm;margin-top:1.2mm}
+`;
 function adresseCarteCadeau() { return BOUTIQUE_ID_ACTUEL==="boutique_2" ? "Belle & Jolie — Dreux" : BOUTIQUE_ADRESSE; }
 function carteCadeauHTML(chq) {
   const qr = (url, nom) => `<div><img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(url)}&margin=1" alt="${nom}"/>${nom}</div>`;
@@ -7359,12 +7378,11 @@ window.imprimerCartesCadeau = () => {
     <style>@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}
     .page{width:210mm;height:296mm;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;page-break-after:always;break-after:page}
     .page:last-child{page-break-after:auto;break-after:auto}
-    /* v301 : carte réduite pour une pochette 17 × 12 cm (≈ 16,2 × 11,8 cm découpée), pointillés de découpe, 2 cartes par page */
-    .cc-cut{position:relative;border:0.35mm dashed #888;padding:1.6mm;box-sizing:content-box}
-    .cc-cut .cc-zoom{zoom:0.88}
-    .cc-ciseaux{position:absolute;top:-2.6mm;left:6mm;background:#fff;font-size:3.5mm;color:#888;line-height:1;padding:0 1mm}
-    ${CSS_CARTE_CADEAU}</style></head>
-    <body>${(() => { const pages = []; for(let i=0;i<chqs.length;i+=2) pages.push(chqs.slice(i,i+2)); return pages.map(pg=>`<div class="page">${pg.map(c=>`<div class="cc-cut"><span class="cc-ciseaux">✂</span><div class="cc-zoom">${carteCadeauHTML(c)}</div></div>`).join("")}</div>`).join(""); })()}</body></html>`);
+    /* v381 : carte carrée 12 × 12 cm exacts (imprimer en « Taille réelle / 100 % »), 2 cartes par page, découpe sur le bord rose */
+    .cc-cut{position:relative}
+    .cc-ciseaux{position:absolute;top:-4.5mm;left:4mm;font-size:3.5mm;color:#888;line-height:1}
+    ${CSS_CARTE_CADEAU}${CSS_CARTE_CARREE}</style></head>
+    <body>${(() => { const pages = []; for(let i=0;i<chqs.length;i+=2) pages.push(chqs.slice(i,i+2)); return pages.map(pg=>`<div class="page">${pg.map(c=>`<div class="cc-cut"><span class="cc-ciseaux">✂ 12 × 12 cm</span>${carteCadeauHTML(c)}</div>`).join("")}</div>`).join(""); })()}</body></html>`);
   doc.close();
   let fait = false;
   const lancer = () => { if(fait) return; fait = true;
@@ -7971,6 +7989,10 @@ function variantesCodeScan(code) {
   if(codeComplet(c)!==c) out.push(codeComplet(c));
   const sansEsp = c.replace(/\s+/g,""); if(sansEsp!==c) out.push(sansEsp);
   if(/[&é"'(\-è_çà§!]/.test(sansEsp)) { const conv = sansEsp.split("").map(ch=>AZERTY_CHIFFRES[ch]??ch).join(""); if(conv!==sansEsp) out.push(conv); }
+  // v381 : douchette réglée en clavier QWERTY sur un ordinateur AZERTY → lettres inversées (A↔Q, Z↔W, M) et ")" au lieu de "-"
+  const QW = {a:"q",q:"a",z:"w",w:"z",A:"Q",Q:"A",Z:"W",W:"Z",",":"m","?":"M",";":"m",")":"-","°":"_"};
+  const conv2 = sansEsp.split("").map(ch=>AZERTY_CHIFFRES[ch]??QW[ch]??ch).join(""); out.push(conv2);
+  [...out].forEach(x => { out.push(x.toUpperCase()); out.push(x.toLowerCase()); });
   return [...new Set(out)].filter(Boolean);
 }
 function trouverParCodeBarre(code) {
@@ -7984,8 +8006,52 @@ function trouverParCodeBarre(code) {
     const p = (STATE.products||[]).find(x => String(x.barcode||"").trim()===q || String(x.ref||"")===q || String(x.ref||"").toLowerCase()===ql || String(x.ref||"").toLowerCase()===("ref-"+ql));
     if(p) return {p, taille:null, couleur:null, code:q};
   }
+  // v381 : anciens codes (fiches fusionnées, codes associés à la main)
+  for(const q of variantesCodeScan(code)) {
+    for(const prod of (STATE.products||[])) {
+      const vk = (prod.codesFusionnesVar||{})[q];
+      if(vk) { const i = vk.indexOf("_"); const t = vk.slice(0,i), c = vk.slice(i+1); return {p:prod, taille:(t&&t!=="_")?t:null, couleur:(c&&c!=="_")?c:null, code:q}; }
+      if((prod.codesFusionnes||[]).includes(q)) return {p:prod, taille:null, couleur:null, code:q};
+    }
+  }
   return null;
 }
+
+// v381 : code-barres inconnu → on peut l'associer à un article (ex. étiquette d'une ancienne fiche fusionnée/supprimée)
+window.ouvrirAssocierCode = (code) => {
+  document.getElementById("bj-assoc-code")?.remove();
+  const esc = t => String(t??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const ov = document.createElement("div"); ov.id = "bj-assoc-code";
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:12px;";
+  ov.innerHTML = '<div style="background:#fff;border-radius:12px;max-width:480px;width:100%;max-height:85vh;display:flex;flex-direction:column;">'
+    + '<div style="padding:14px 16px;border-bottom:1px solid #eee;"><b>❓ Code inconnu : <span style="font-family:monospace;">'+esc(code)+'</span></b>'
+    + '<div style="font-size:12px;color:#777;margin-top:4px;">Si c\'est l\'étiquette d\'un article existant (ancienne fiche, doublon fusionné…), cherche-le et clique dessus : le code lui sera rattaché pour les prochains scans et l\'article est ajouté au panier.</div>'
+    + '<input id="assoc-q" placeholder="Nom ou référence de l\'article…" style="width:100%;margin-top:8px;box-sizing:border-box;"/></div>'
+    + '<div id="assoc-res" style="overflow:auto;flex:1;padding:4px 16px;"></div>'
+    + '<div style="padding:10px 16px;border-top:1px solid #eee;text-align:right;"><button id="assoc-x" class="btn-ghost">Fermer</button></div></div>';
+  document.body.appendChild(ov);
+  const res = ov.querySelector("#assoc-res"), inp = ov.querySelector("#assoc-q");
+  const liste = () => { const mots = normStr(inp.value).split(/\s+/).filter(Boolean);
+    const L = mots.length ? (STATE.products||[]).filter(p => !p.retire && !p.isService && mots.every(m => normStr(p.name+" "+(p.ref||"")+" "+(p.marque||"")).includes(m))).slice(0,25) : [];
+    res.innerHTML = L.map(p => { const vars = []; (p.tailles?.length?p.tailles:[""]).forEach(t => (p.couleurs?.length?p.couleurs:[""]).forEach(c => { if(t||c) vars.push([t,c]); }));
+      return '<div style="padding:7px 0;border-bottom:1px solid #f3eef1;font-size:13px;"><b>'+esc(p.name)+'</b> <span style="color:#999;font-size:11px;">'+esc(p.ref||"")+' · stock '+(p.stock||0)+'</span>'
+        + (vars.length ? '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">'+vars.map(([t,c]) => '<button data-p="'+esc(p.id)+'" data-t="'+esc(t)+'" data-c="'+esc(c)+'" class="assoc-b" style="border:1px solid #993556;background:#fff;color:#993556;border-radius:12px;padding:2px 9px;font-size:12px;cursor:pointer;">'+esc([t,c].filter(Boolean).join(" · "))+'</button>').join("")+'</div>'
+          : ' <button data-p="'+esc(p.id)+'" data-t="" data-c="" class="assoc-b" style="border:1px solid #993556;background:#993556;color:#fff;border-radius:12px;padding:2px 10px;font-size:12px;cursor:pointer;">Choisir</button>')
+        + '</div>'; }).join("") || '<div style="color:#aaa;font-size:12px;padding:10px 0;">'+(mots.length?"Aucun article":"Tape le nom de l'article")+'</div>';
+    res.querySelectorAll(".assoc-b").forEach(b => b.onclick = () => {
+      const pid = b.dataset.p, t = b.dataset.t, c = b.dataset.c;
+      const products = STATE.products.map(p => { if(p.id!==pid) return p;
+        return (t||c) ? {...p, codesFusionnesVar:{...(p.codesFusionnesVar||{}), [code]:(t||"_")+"_"+(c||"_")}, majLe:new Date().toISOString()}
+                      : {...p, codesFusionnes:[...new Set([...(p.codesFusionnes||[]), code])], majLe:new Date().toISOString()}; });
+      setState({products}); ov.remove();
+      const p = STATE.products.find(x=>x.id===pid);
+      if(p && (p.stock||0)>0) { if(t||c) addToCart(pid, t||null, c||null); else addToCart(pid); render(); }
+      else if(p) alert("Code rattaché à « "+p.name+" », mais stock à 0.");
+      setTimeout(()=>{ const i=document.getElementById("bc-input"); if(i) i.focus(); }, 50);
+    }); };
+  inp.oninput = liste; liste(); setTimeout(()=>inp.focus(), 50);
+  ov.querySelector("#assoc-x").onclick = () => { ov.remove(); setTimeout(()=>{ const i=document.getElementById("bc-input"); if(i) i.focus(); }, 50); };
+};
 function scanAvoirTolerant(code) { for(const q of variantesCodeScan(code)) { if(scanAvoir(q)) return true; } return false; }
 window.bcKeyDown = e => {
   if(e.key!=="Enter") return;
@@ -7997,7 +8063,7 @@ window.bcKeyDown = e => {
     const t = trouverParCodeBarre(q);
     if(t && (t.p.stock||0)>0) { if(t.taille||t.couleur) addToCart(t.p.id, t.taille, t.couleur); else addToCart(t.p.id); STATE.searchBC=""; }
     else if(t) { alert("Stock insuffisant pour : "+t.p.name); STATE.searchBC=""; }
-    else { alert("Produit introuvable : "+q); STATE.searchBC=""; }
+    else { STATE.searchBC=""; ouvrirAssocierCode(q); return; }
   } catch(err) { console.error("Scan :", err); alert("Erreur pendant la lecture du code : "+err.message); STATE.searchBC=""; }
   render();
   setTimeout(()=>{ const i=document.getElementById("bc-input"); if(i) i.focus(); }, 50);
@@ -11004,7 +11070,8 @@ function fusionnerGroupesFiches(groupes) {
         tailles: [...new Set([...(k.tailles||[]), ...(d.tailles||[])])],
         barcodeVariantes: {...(d.barcodeVariantes||{}), ...(k.barcodeVariantes||{})},
         photo: k.photo || d.photo,
-        codesFusionnes: [...new Set([...(k.codesFusionnes||[]), ...(d.codesFusionnes||[]), d.barcode, d.ref].filter(Boolean))]
+        codesFusionnes: [...new Set([...(k.codesFusionnes||[]), ...(d.codesFusionnes||[]), d.barcode, d.ref].filter(Boolean))],
+        codesFusionnesVar: {...(d.codesFusionnesVar||{}), ...Object.fromEntries(Object.entries(d.barcodeVariantes||{}).filter(([vk,bc])=>bc && (k.barcodeVariantes||{})[vk]!==bc).map(([vk,bc])=>[bc,vk])), ...(k.codesFusionnesVar||{})}
       };
       remap[d.id] = k.id; suppr.add(d.id);
     });
