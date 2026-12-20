@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v378";
+const APP_VERSION = "v379";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3173,6 +3173,9 @@ function htmlRappelDepot(lots) {
   const infs = lots.map(infosRappelLot);
   const gagne = +infs.reduce((s,i)=>s+i.gagne,0).toFixed(2);
   const nbVendus = infs.reduce((s,i)=>s+i.vendus.length,0), nbEnVente = infs.reduce((s,i)=>s+i.enVente.length,0);
+  const montantVendu = +infs.reduce((s,i)=>s+i.vendus.reduce((a,x)=>a+(x.i.montant||0),0),0).toFixed(2);
+  const tuileM = (lib, val) => `<td width="33%" style="padding:4px;"><div style="background:#fbf3f6;border-radius:10px;padding:10px 6px;text-align:center;"><div style="font-size:20px;font-weight:700;color:#993556;">${val}</div><div style="font-size:11px;color:#777;margin-top:2px;">${lib}</div></div></td>`;
+  const recap = `<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;"><tr>${tuileM("montant vendu", eur(montantVendu))}${tuileM("article"+(nbVendus>1?"s":"")+" vendu"+(nbVendus>1?"s":""), nbVendus)}${tuileM("encore en vente", nbEnVente)}</tr></table>`;
   const esc = t => String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");
   const fmt = d => new Date(d).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
   const court = d => new Date(d).toLocaleDateString("fr-FR",{day:"numeric",month:"long"});
@@ -3188,21 +3191,21 @@ function htmlRappelDepot(lots) {
       + bloc("🕐 Encore en vente", inf.enVente.map(p=>ligne(esc(p.name)+(marqueDepot(p)?` <span style="color:#999;font-size:12px;">(${esc(marqueDepot(p))})</span>`:""), eur(p.price))).join("")); }).join("");
   const question = nbEnVente ? `<div style="background:#fbf3f6;border-radius:10px;padding:14px 16px;margin-top:16px;font-size:14px;color:#444;line-height:1.7;">
       <strong>Il vous reste ${nbEnVente} article${nbEnVente>1?"s":""} en vente.</strong> Que souhaitez-vous faire ?<br/>
-      🔄 <strong>Renouveler</strong> votre dépôt pour un mois de plus,<br/>👜 ou <strong>récupérer</strong> vos articles en boutique.<br/><br/>
+      🔄 <strong>Prolonger</strong> votre dépôt d'un mois (vos articles restent en vente),<br/>👜 ou <strong>récupérer</strong> vos articles en boutique.<br/><br/>
       Répondez-nous simplement par email à <strong>boutiquebelleetjolie@gmail.com</strong>, sur nos réseaux ou directement en boutique.</div>` : `<div style="font-size:14px;color:#444;margin-top:16px;">Tous vos articles ont été vendus, bravo ! 🎉 Vous pouvez venir profiter de votre bon d'achat quand vous le souhaitez.</div>`;
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;padding:0;background:#f5f0f2;font-family:Arial,sans-serif;">
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f0f2;padding:20px 10px;"><tr><td align="center"><table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">
   <tr><td style="background:#fff;border-radius:16px 16px 0 0;padding:20px;text-align:center;border-bottom:3px solid #993556;">
     <img src="${LOGO_TICKET_B64}" width="90" height="90" alt="Belle&Jolie" style="border-radius:50%;"/>
     <div style="font-size:21px;font-weight:700;color:#993556;font-family:Georgia,serif;margin-top:6px;">${plusieurs?"Le point sur vos dépôts-vente":"Votre dépôt-vente : 1 mois déjà !"}</div></td></tr>
-  <tr><td style="background:#fff;padding:22px;"><div style="font-size:15px;color:#444;line-height:1.6;">${corps}</div>${bon}
+  <tr><td style="background:#fff;padding:22px;"><div style="font-size:15px;color:#444;line-height:1.6;">${corps}</div>${recap}${bon}
     ${detail}
     ${question}
     <div style="font-size:14px;color:#555;margin-top:18px;">À très vite en boutique !<br/>Élodie et l'équipe Belle&amp;Jolie 🌸</div></td></tr>
   <tr><td style="background:#f9f6f8;padding:14px 22px;text-align:center;border-radius:0 0 16px 16px;border-top:0.5px solid #e8e0e4;">
     <div style="font-size:12px;color:#aaa;">Belle&amp;Jolie · ${adresseCarteCadeau()}</div><div style="font-size:11px;color:#bbb;margin-top:2px;">🕐 ${BOUTIQUE_HORAIRES}</div></td></tr>
 </table></td></tr></table></body></html>`;
-  const texte = "Bonjour "+lot.clientPrenom+", "+(plusieurs?"récapitulatif de vos "+lots.length+" dépôts-vente. ":"votre dépôt-vente aura un mois le "+fmt(finDepot(lot))+". ")+"Bon d'achat déjà gagné : "+eur(gagne)+". "+(nbEnVente?"Il vous reste "+nbEnVente+" article(s) en vente : souhaitez-vous renouveler ou les récupérer ? Répondez à boutiquebelleetjolie@gmail.com.":"Tous vos articles ont été vendus !");
+  const texte = "Bonjour "+lot.clientPrenom+", "+(plusieurs?"récapitulatif de vos "+lots.length+" dépôts-vente. ":"votre dépôt-vente aura un mois le "+fmt(finDepot(lot))+". ")+nbVendus+" article(s) vendu(s) pour "+eur(montantVendu)+", "+nbEnVente+" encore en vente. Bon d'achat déjà gagné : "+eur(gagne)+". "+(nbEnVente?"Souhaitez-vous prolonger votre dépôt d'un mois ou récupérer vos articles ? Répondez à boutiquebelleetjolie@gmail.com.":"Tous vos articles ont été vendus !");
   return {html, texte, gagne, plusieurs};
 }
 window.envoyerRappelsDepot = async () => {
