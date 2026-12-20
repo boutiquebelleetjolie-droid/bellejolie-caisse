@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v372";
+const APP_VERSION = "v373";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -6757,7 +6757,7 @@ window.retourBcKeyDown = e => {
       }
     }
   }
-  const p = STATE.products.find(x=>x.barcode===q||x.ref===q||x.ref.toLowerCase()===("ref-"+q).toLowerCase());
+  const p = STATE.products.find(x=>x.barcode===q||x.ref===q||x.ref.toLowerCase()===("ref-"+q).toLowerCase()) || STATE.products.find(x=>(x.codesFusionnes||[]).includes(q));
   if(p) {
     addRetour(p.id);
     STATE.searchRetourBC="";
@@ -7874,7 +7874,7 @@ window.scannerImageCodeBarre = async (input) => {
       if(foundVar) break;
     }
     if(foundVar) { input.value=''; return; }
-    const p = STATE.products.find(x=>x.barcode===code||x.ref===code);
+    const p = STATE.products.find(x=>x.barcode===code||x.ref===code) || STATE.products.find(x=>(x.codesFusionnes||[]).includes(code));
     if(p && (p.stock||0)>0) {
       addToCart(p.id); STATE.searchBC=""; render();
       const flash = document.createElement("div");
@@ -10433,6 +10433,7 @@ function renderStock() {
   // Barre de recherche + boutons (sticky pour rester visible pendant le scroll)
   html += '<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center;position:sticky;top:52px;z-index:50;background:#f5f0f2;padding:8px 0 8px 0;border-radius:0 0 8px 8px;">';
   html += '<input value="'+(STATE.searchProd||"")+'" id="stock-search" oninput="STATE.searchProd=this.value;clearTimeout(window._spTimer);window._spTimer=setTimeout(renderStockOnly,300)" placeholder="Rechercher..." style="flex:1;min-width:160px;"/>';
+  { const gD = (["V1","V3"].includes(STATE.vendeur?.id)) ? groupesFichesDoublons() : []; if(gD.length) html += '<button onclick="fusionnerFichesDoublons()" style="padding:7px 12px;border-radius:16px;cursor:pointer;font-size:13px;white-space:nowrap;border:1px solid #f0c27a;background:#fff6e8;color:#854f0b;font-weight:600;">🧩 '+gD.length+' doublon'+(gD.length>1?'s':'')+' à fusionner</button>'; }
   // v275 : catégorie (raccourcis Chaussettes / Bijoux + liste complète)
   html += ['Chaussettes','Bijoux'].map(c => '<button onclick="setState({stockCat:STATE.stockCat===\''+c+'\'?\'\':\''+c+'\'})" style="padding:7px 12px;border-radius:16px;cursor:pointer;font-size:13px;white-space:nowrap;border:1px solid #993556;'+(STATE.stockCat===c?'background:#993556;color:#fff;':'background:#fff;color:#993556;')+'">'+(c==='Chaussettes'?'🧦 ':'💍 ')+c+'</button>').join('');
   html += '<select onchange="setState({stockCat:this.value})" style="padding:6px;border:1px solid #ddd;border-radius:8px;font-size:13px;"><option value="">Toutes catégories</option>'+CATEGORIES.map(c=>'<option value="'+c+'"'+(STATE.stockCat===c?' selected':'')+'>'+c+'</option>').join('')+'</select>';
@@ -10906,6 +10907,63 @@ async function synchroFicheAutreBoutique(avant, apres) {
 }
 
 
+
+// v373 : fiches en double (même nom, même prix) → une seule fiche : stock additionné, ventes rattachées, anciens codes-barres toujours lisibles
+function groupesFichesDoublons() {
+  const g = {};
+  (STATE.products||[]).forEach(p => { if(!p || p.depotVente || p.isChequeCadeau || p.isService || !p.name) return;
+    const k = normVar(p.name)+"|"+(parseFloat(p.price)||0)+"|"+(p.videDressing?1:0); (g[k] = g[k]||[]).push(p); });
+  return Object.values(g).filter(l => l.length>1);
+}
+window.fusionnerFichesDoublons = () => {
+  const groupes = groupesFichesDoublons(); if(!groupes.length) return;
+  const apercu = groupes.slice(0,15).map(l => "• "+l[0].name+" ("+l.length+" fiches, stock "+l.reduce((s,p)=>s+(parseInt(p.stock)||0),0)+")").join("\n");
+  if(!confirm("Fusionner "+groupes.length+" article(s) en double ?\n\n"+apercu+(groupes.length>15?"\n…":"")+"\n\nStock additionné, ventes passées rattachées à la fiche gardée, anciennes étiquettes toujours lisibles.")) return;
+  const remap = {}, suppr = new Set(), gardes = {};
+  groupes.forEach(l => {
+    const tri = [...l].sort((a,b) => String(a.dateEntree||a.id).localeCompare(String(b.dateEntree||b.id)));
+    let k = {...tri[0]};
+    tri.slice(1).forEach(d => {
+      const sv = {...(k.stockVariantes||{})}; Object.entries(d.stockVariantes||{}).forEach(([cl,v]) => sv[cl] = (parseInt(sv[cl])||0)+(parseInt(v)||0));
+      k = {...k,
+        stock: (parseInt(k.stock)||0)+(parseInt(d.stock)||0),
+        stockVariantes: sv,
+        couleurs: [...new Set([...(k.couleurs||[]), ...(d.couleurs||[])])],
+        tailles: [...new Set([...(k.tailles||[]), ...(d.tailles||[])])],
+        barcodeVariantes: {...(d.barcodeVariantes||{}), ...(k.barcodeVariantes||{})},
+        photo: k.photo || d.photo,
+        codesFusionnes: [...new Set([...(k.codesFusionnes||[]), ...(d.codesFusionnes||[]), d.barcode, d.ref].filter(Boolean))]
+      };
+      remap[d.id] = k.id; suppr.add(d.id);
+    });
+    k.majLe = new Date().toISOString(); gardes[k.id] = k;
+  });
+  let nbV = 0;
+  const ventes = (STATE.ventes||[]).map(v => {
+    if(!(v.panier||[]).some(it => remap[it.id] || remap[it.prodIdOriginal])) return v;
+    nbV++;
+    return {...v, panier: v.panier.map(it => (remap[it.id]||remap[it.prodIdOriginal]) ? {...it, id: remap[it.id]||it.id, prodIdOriginal: it.prodIdOriginal ? (remap[it.prodIdOriginal]||it.prodIdOriginal) : it.prodIdOriginal} : it)};
+  });
+  const products = STATE.products.filter(p => !suppr.has(p.id)).map(p => gardes[p.id] || p);
+  const patch = {products}; if(nbV) patch.ventes = ventes;
+  setState(patch);
+  if(typeof toast==="function") toast("✅ "+suppr.size+" fiche(s) fusionnée(s)"+(nbV?" · "+nbV+" ticket(s) rattaché(s)":""));
+};
+// v373 : chaussettes rangées dans « Accessoires » (ou sans catégorie) → catégorie « Chaussettes » (une fois par boutique)
+setTimeout(() => {
+  try {
+    const fl = "bj_cat_chaussettes_v373__"+BOUTIQUE_ID_ACTUEL; if(localStorage.getItem(fl)==="ok") return;
+    const maint = new Date().toISOString(); let n = 0;
+    const products = (STATE.products||[]).map(p => {
+      if(!p || p.depotVente || p.isChequeCadeau || p.isService) return p;
+      if(!(p.category==="Accessoires" || !p.category)) return p;
+      if(!/chau?s+ett?e|socquette|mi-?bas|\bsocks?\b/.test(normVar(p.name))) return p;
+      n++; return {...p, category:"Chaussettes", majLe:maint};
+    });
+    if(n) setState({products});
+    localStorage.setItem(fl,"ok");
+  } catch(e) { console.warn("migr chaussettes", e); }
+}, 6000);
 // v372 : fusion des couleurs / tailles en double dans une fiche (ex. « Aigrie » et « aigrie ») — stock additionné, ventes renommées
 const normVar = x => normStr(String(x||"")).replace(/\s+/g," ").trim();
 function doublonsDe(liste) { const vu = {}, d = []; (liste||[]).forEach(x => { const k = normVar(x); if(!k) return; if(vu[k]!==undefined) d.push([x, vu[k]]); else vu[k] = x; }); return d; }
@@ -23745,7 +23803,7 @@ window.resaBcKeyDown = (e) => {
   // Puis par code-barres générique ou référence
   const p = STATE.products.find(x=>
     (x.barcode && x.barcode===q) || (x.ref && (x.ref===q || x.ref.toLowerCase()===("ref-"+q).toLowerCase() || x.ref.toLowerCase()===q.toLowerCase()))
-  );
+  ) || STATE.products.find(x=>(x.codesFusionnes||[]).includes(q));
   if(p && p.stock>0) {
     ajouterArticleResa(p.id);
     return;
