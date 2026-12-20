@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v371";
+const APP_VERSION = "v372";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -10905,6 +10905,40 @@ async function synchroFicheAutreBoutique(avant, apres) {
   try { if(typeof toast==="function") toast("✅ Fiche mise à jour aussi à "+bDest.nom.replace(/^Belle & Jolie — /,"")); } catch(e) {}
 }
 
+
+// v372 : fusion des couleurs / tailles en double dans une fiche (ex. « Aigrie » et « aigrie ») — stock additionné, ventes renommées
+const normVar = x => normStr(String(x||"")).replace(/\s+/g," ").trim();
+function doublonsDe(liste) { const vu = {}, d = []; (liste||[]).forEach(x => { const k = normVar(x); if(!k) return; if(vu[k]!==undefined) d.push([x, vu[k]]); else vu[k] = x; }); return d; }
+function renderDoublonsVariantes() {
+  const p = STATE.products.find(x=>x.id===STATE.editProdId); if(!p) return "";
+  const dc = doublonsDe(p.couleurs), dt = doublonsDe(p.tailles);
+  if(!dc.length && !dt.length) return "";
+  const noms = [...dc.map(([,c])=>c), ...dt.map(([,t])=>t)];
+  return '<button type="button" onclick="fusionnerDoublonsVariantes()" style="width:100%;margin-bottom:10px;background:#fff6e8;border:1px solid #f0c27a;color:#854f0b;border-radius:7px;padding:8px;font-size:12px;cursor:pointer;font-weight:600;">🧩 Fusionner les doublons : '+[...new Set(noms)].join(", ")+'</button>';
+}
+window.fusionnerDoublonsVariantes = () => {
+  const p = STATE.products.find(x=>x.id===STATE.editProdId); if(!p) return;
+  const canon = liste => { const m = {}, out = []; (liste||[]).forEach(x => { const k = normVar(x); if(!k) return; if(!(k in m)) { m[k] = x; out.push(x); } }); return {m, out}; };
+  const C = canon(p.couleurs), T = canon(p.tailles);
+  const cC = x => x ? (C.m[normVar(x)] ?? x) : x, cT = x => x ? (T.m[normVar(x)] ?? x) : x;
+  const sv = {};
+  Object.entries(p.stockVariantes||{}).forEach(([k,v]) => { const i = k.indexOf("_"); let t = k.slice(0,i), c = k.slice(i+1); t = t==="_"?"":t; c = c==="_"?"":c;
+    const nk = (cT(t)||"_")+"_"+(cC(c)||"_"); sv[nk] = (parseInt(sv[nk])||0) + (parseInt(v)||0); });
+  if(!confirm("Fusionner les doublons de « "+p.name+" » ?\n\nCouleurs : "+(p.couleurs||[]).join(", ")+"\n→ "+C.out.join(", ")+"\n\nLe stock est additionné et les ventes passées sont regroupées sous le même nom.")) return;
+  const np = {...p, couleurs:C.out, tailles:T.out.length?T.out:p.tailles, stockVariantes:sv, majLe:new Date().toISOString()};
+  let nbV = 0;
+  const ventes = (STATE.ventes||[]).map(v => {
+    if(!(v.panier||[]).some(it => (it.prodIdOriginal||it.id)===p.id)) return v;
+    let ch = false;
+    const panier = v.panier.map(it => { if((it.prodIdOriginal||it.id)!==p.id) return it; const c = cC(it.couleur), t = cT(it.taille);
+      if(c!==it.couleur || t!==it.taille) { ch = true; return {...it, couleur:c, taille:t}; } return it; });
+    if(ch) { nbV++; return {...v, panier}; } return v;
+  });
+  if(STATE.prodForm) { STATE.prodForm.couleurs = np.couleurs; STATE.prodForm.tailles = np.tailles; STATE.prodForm.stockVariantes = {...sv}; }
+  const patch = {products: STATE.products.map(x=>x.id===p.id?np:x)}; if(nbV) patch.ventes = ventes;
+  setState(patch);
+  if(typeof toast==="function") toast("✅ Doublons fusionnés"+(nbV?" · "+nbV+" ticket(s) regroupé(s)":""));
+};
 // v362 : passer UNE seule couleur d'une référence en vide dressing → nouvelle fiche dédiée (stock de cette couleur déplacé)
 function renderSplitCouleurVD(f) {
   const o = STATE._splitVD || {};
@@ -11259,6 +11293,7 @@ function renderProdModal() {
     +'<div><label style="font-size:12px;color:#888;display:block;margin-bottom:3px;">Catégorie</label><select onchange="STATE.prodForm.category=this.value;render()" style="width:100%;box-sizing:border-box;margin-bottom:6px;"><option></option>'+catHTML+'</select>'      +(['Robes','Hauts','Pantalons','Jupes','Shorts','Vestes','Manteaux','Pulls & Gilets','Ensembles','Combinaisons'].includes(f.category)?'<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#555;cursor:pointer;margin-bottom:10px;"><input type="checkbox" '+(f.grandeTaille?'checked':'')+' onchange="STATE.prodForm.grandeTaille=this.checked" style="width:16px;height:16px;"/> Grande taille (à partir du 42/44)</label>':'<div style="margin-bottom:6px;"></div>')      +(!["V1","V3"].includes(STATE.vendeur?.id) && STATE.editProdId ? (f.videDressing?'<div style="font-size:12px;color:#854f0b;background:#fff3e8;border-radius:7px;padding:6px 10px;margin-bottom:10px;">🏷️ Article en vide dressing</div>':'') : '')
       +(!["V1","V3"].includes(STATE.vendeur?.id) && STATE.editProdId ? '' : '<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#854f0b;cursor:pointer;margin-bottom:6px;background:#fff3e8;border-radius:7px;padding:6px 10px;"><input type="checkbox" '+(f.videDressing?'checked':'')+' onchange="basculerVideDressingFiche(this.checked)" style="width:16px;height:16px;"/> 🏷️ Vide dressing (prix de déstockage, hors Black Friday)</label>'
       +(f.videDressing?'<div style="display:flex;gap:10px;align-items:flex-end;margin-bottom:10px;background:#fffaf3;border-radius:7px;padding:8px 10px;"><div><div style="font-size:11px;color:#888;">Ancien prix</div><div style="font-size:15px;color:#aaa;text-decoration:line-through;">'+eur(parseFloat(String(f.prixAvantVD||f.price||0).replace(",","."))||0)+'</div></div><div style="flex:1;"><label style="font-size:11px;color:#854f0b;display:block;margin-bottom:3px;">Prix vide dressing (€)</label><input type="text" inputmode="decimal" value="'+(f.prixVD||'')+'" oninput="STATE.prodForm.prixVD=this.value" placeholder="ex : 10" style="width:100%;box-sizing:border-box;font-weight:600;"/></div></div>':''))
+      +(["V1","V3"].includes(STATE.vendeur?.id) && STATE.editProdId ? renderDoublonsVariantes() : '')
       +(["V1","V3"].includes(STATE.vendeur?.id) && STATE.editProdId && !f.videDressing && (f.couleurs||[]).length>1 ? renderSplitCouleurVD(f) : '')
       +''
       // v298 : Octobre Rose retiré de la fiche (opération terminée)
