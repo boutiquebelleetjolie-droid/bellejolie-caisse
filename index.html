@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v377";
+const APP_VERSION = "v378";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -13995,7 +13995,7 @@ function renderStats() {
 
   // ── Dépôt-vente : CA généré + top clientes déposantes ────────────
   let caDepotVente = 0;
-  const clientsDepotVenteM = {};
+  const clientsDepotVenteM = {}, lignesDepotVenteM = [];
   vf.forEach(v=>v.panier.filter(x=>!x.retour).forEach(i=>{
     const pid = i.prodIdOriginal || i.id;
     const p = prodMapAll[pid] || ((STATE.depotsVente||[]).some(l=>(l.articleIds||[]).includes(pid)) ? {depotVente:true} : null);
@@ -14006,6 +14006,7 @@ function renderStats() {
       const lot = (STATE.depotsVente||[]).find(l=>(l.articleIds||[]).includes(pid));
       const nomCli = ((src.depotClientPrenom||i.depotClientPrenom||lot?.clientPrenom||"")+" "+(src.depotClientNom||i.depotClientNom||lot?.clientNom||"")).trim() || "Cliente inconnue";
       clientsDepotVenteM[nomCli] = (clientsDepotVenteM[nomCli]||0) + montant;
+      lignesDepotVenteM.push({date:v.date, venteId:v.id, article:(src.name||i.name||"(article)"), taille:(i.taille||src.depotTaille||""), deposante:nomCli, vendeur:(v.vendeur||v.vendeurNom||""), montant, prix:(i.price||0)*(i.qty||1)});
     }
   }));
   const topClientsDepot = Object.entries(clientsDepotVenteM).sort((a,b)=>b[1]-a[1]).slice(0,5);
@@ -14216,12 +14217,13 @@ function renderStats() {
       </div>
       `:""}
       <div style="background:#fff;border:0.5px solid #e8e0e4;border-radius:12px;padding:14px;">
-        <div style="font-weight:500;font-size:13px;margin-bottom:4px;">🔄 Dépôt-vente</div>
-        <div style="font-size:22px;font-weight:700;color:#185fa5;margin-bottom:2px;">${eur(caDepotVente)}</div>
+        <div onclick="STATE._voirVentesDepot=!STATE._voirVentesDepot;STATE._filtreDeposante='';render()" style="cursor:pointer;" title="Voir les ventes du dépôt-vente">
+        <div style="font-weight:500;font-size:13px;margin-bottom:4px;display:flex;justify-content:space-between;">🔄 Dépôt-vente <span style="font-size:11px;color:#185fa5;font-weight:500;">${STATE._voirVentesDepot?"▲ masquer les ventes":"▼ voir les "+lignesDepotVenteM.length+" vente(s)"}</span></div>
+        <div style="font-size:22px;font-weight:700;color:#185fa5;margin-bottom:2px;">${eur(caDepotVente)}</div></div>
         <div style="font-size:11px;color:#888;margin-bottom:12px;">${ca>0?((caDepotVente/ca*100).toFixed(1)+"% du CA total"):"—"} · montant encaissé, remises déduites · déjà inclus dans le CA ci-dessus</div>
         <div style="font-weight:500;font-size:12px;margin-bottom:8px;border-top:0.5px solid #f0ebee;padding-top:10px;">Top clientes déposantes</div>
         ${topClientsDepot.length===0?`<div style="color:#aaa;font-size:12px;">Aucune vente en dépôt-vente</div>`:topClientsDepot.map(([nom,montant],i)=>`
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:0.5px solid #e8e0e4;font-size:12px;">
+          <div onclick='STATE._voirVentesDepot=true;STATE._filtreDeposante=(STATE._filtreDeposante===${JSON.stringify(nom).replace(/'/g,"&#39;")}?"":${JSON.stringify(nom).replace(/'/g,"&#39;")});render()' style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:0.5px solid #e8e0e4;font-size:12px;${STATE._filtreDeposante===nom?"background:#eef4fd;":""}">
             <div style="display:flex;gap:8px;align-items:center;">
               <span style="width:18px;height:18px;border-radius:50%;background:#eef4fd;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;color:#185fa5;">${i+1}</span>
               <span>${nom}</span>
@@ -14229,6 +14231,15 @@ function renderStats() {
             <span style="font-weight:500;">${eur(montant)}</span>
           </div>
         `).join("")}
+        ${STATE._voirVentesDepot ? (()=>{ const L = lignesDepotVenteM.filter(l=>!STATE._filtreDeposante || l.deposante===STATE._filtreDeposante).sort((a,b)=>new Date(b.date)-new Date(a.date));
+          const esc = t => String(t??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+          return `<div style="margin-top:12px;border-top:0.5px solid #f0ebee;padding-top:10px;">
+            <div style="font-weight:500;font-size:12px;margin-bottom:6px;">🧾 Ventes du dépôt-vente${STATE._filtreDeposante?` — ${esc(STATE._filtreDeposante)} <a href="#" onclick="STATE._filtreDeposante='';render();return false;" style="color:#185fa5;font-weight:400;">(toutes)</a>`:""} · ${L.length}</div>
+            ${L.length?L.map(l=>`<div onclick="voirTicketVenteId('${esc(l.venteId)}')" style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:0.5px solid #f3eef1;font-size:12px;">
+              <div><b>${esc(l.article)}</b>${l.taille?` · ${esc(l.taille)}`:""}<div style="color:#999;font-size:11px;">${new Date(l.date).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})} ${new Date(l.date).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})} · ${esc(l.deposante)}${l.vendeur?` · vendu par ${esc(l.vendeur)}`:""}</div></div>
+              <div style="text-align:right;white-space:nowrap;font-weight:500;">${eur(l.montant)}${Math.abs(l.prix-l.montant)>0.009?`<div style="color:#aaa;font-size:10px;text-decoration:line-through;">${eur(l.prix)}</div>`:""}</div>
+            </div>`).join(""):`<div style="color:#aaa;font-size:12px;">Aucune vente</div>`}
+            <div style="font-size:10px;color:#aaa;margin-top:6px;">Clique sur une vente pour ouvrir le ticket.</div></div>`; })() : ""}
       </div>
       ${caArtisanat>0?`
       <div style="background:#fff;border:0.5px solid #e8e0e4;border-radius:12px;padding:14px;">
