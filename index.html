@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v373";
+const APP_VERSION = "v374";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -10915,10 +10915,36 @@ function groupesFichesDoublons() {
     const k = normVar(p.name)+"|"+(parseFloat(p.price)||0)+"|"+(p.videDressing?1:0); (g[k] = g[k]||[]).push(p); });
   return Object.values(g).filter(l => l.length>1);
 }
+// v374 : choix à la main — une fenêtre liste les doublons, chaque fiche se coche / décoche
 window.fusionnerFichesDoublons = () => {
   const groupes = groupesFichesDoublons(); if(!groupes.length) return;
-  const apercu = groupes.slice(0,15).map(l => "• "+l[0].name+" ("+l.length+" fiches, stock "+l.reduce((s,p)=>s+(parseInt(p.stock)||0),0)+")").join("\n");
-  if(!confirm("Fusionner "+groupes.length+" article(s) en double ?\n\n"+apercu+(groupes.length>15?"\n…":"")+"\n\nStock additionné, ventes passées rattachées à la fiche gardée, anciennes étiquettes toujours lisibles.")) return;
+  document.getElementById("bj-modal-doublons")?.remove();
+  const esc = t => String(t??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const fmtD = d => { try { return d ? new Date(d).toLocaleDateString("fr-FR") : ""; } catch { return ""; } };
+  const ov = document.createElement("div"); ov.id = "bj-modal-doublons";
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:12px;";
+  ov.innerHTML = '<div style="background:#fff;border-radius:12px;max-width:560px;width:100%;max-height:88vh;display:flex;flex-direction:column;">'
+    + '<div style="padding:14px 16px;border-bottom:1px solid #eee;"><b style="font-size:16px;">🧩 Doublons à fusionner</b><div style="font-size:12px;color:#777;margin-top:4px;">Coche les fiches à regrouper (2 minimum par article). Le stock est additionné sur la fiche la plus ancienne, les ventes y sont rattachées, les anciennes étiquettes restent lisibles.</div>'
+    + '<div style="margin-top:8px;font-size:12px;"><a href="#" id="dbl-tout" style="color:#993556;">Tout cocher</a> · <a href="#" id="dbl-rien" style="color:#993556;">Tout décocher</a></div></div>'
+    + '<div style="overflow:auto;padding:8px 16px;flex:1;">' + groupes.map((l,gi) => {
+        const tri = [...l].sort((a,b) => String(a.dateEntree||a.id).localeCompare(String(b.dateEntree||b.id)));
+        return '<div style="border:1px solid #f0e2e7;border-radius:8px;padding:8px 10px;margin:8px 0;"><div style="font-weight:600;font-size:13px;margin-bottom:4px;">'+esc(tri[0].name)+' · '+(parseFloat(tri[0].price)||0).toFixed(2).replace(".",",")+' €</div>'
+          + tri.map(p => '<label style="display:flex;gap:8px;align-items:center;font-size:12px;padding:3px 0;cursor:pointer;"><input type="checkbox" class="dbl-cb" data-g="'+gi+'" data-id="'+esc(p.id)+'" checked> <span>'+esc(p.name)+' — réf. '+esc(p.ref||"–")+' · stock '+(parseInt(p.stock)||0)+' · '+esc(p.category||"sans catégorie")+(p.dateEntree?' · entré le '+fmtD(p.dateEntree):'')+'</span></label>').join("")
+          + '</div>'; }).join("") + '</div>'
+    + '<div style="padding:12px 16px;border-top:1px solid #eee;display:flex;gap:8px;justify-content:flex-end;"><button id="dbl-annul" class="btn-ghost">Annuler</button><button id="dbl-ok" style="background:#993556;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;">Fusionner la sélection</button></div></div>';
+  document.body.appendChild(ov);
+  const cbs = () => [...ov.querySelectorAll(".dbl-cb")];
+  ov.querySelector("#dbl-tout").onclick = e => { e.preventDefault(); cbs().forEach(c=>c.checked=true); };
+  ov.querySelector("#dbl-rien").onclick = e => { e.preventDefault(); cbs().forEach(c=>c.checked=false); };
+  ov.querySelector("#dbl-annul").onclick = () => ov.remove();
+  ov.querySelector("#dbl-ok").onclick = () => {
+    const choisis = new Set(cbs().filter(c=>c.checked).map(c=>c.dataset.id));
+    const sel = groupes.map(l => l.filter(p => choisis.has(p.id))).filter(l => l.length>1);
+    if(!sel.length) { alert("Coche au moins 2 fiches d'un même article."); return; }
+    ov.remove(); fusionnerGroupesFiches(sel);
+  };
+};
+function fusionnerGroupesFiches(groupes) {
   const remap = {}, suppr = new Set(), gardes = {};
   groupes.forEach(l => {
     const tri = [...l].sort((a,b) => String(a.dateEntree||a.id).localeCompare(String(b.dateEntree||b.id)));
