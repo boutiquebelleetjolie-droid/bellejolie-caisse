@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v376";
+const APP_VERSION = "v377";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -13609,7 +13609,7 @@ function margeVenteHT(v) {
   // Marge HT sur les articles propres (hors dépôt, artisans, sacs) dont le prix d'achat est connu
   const pm = {}; (STATE.products||[]).forEach(p=>pm[p.id]=p);
   let marge = 0, caConnu = 0, sansPA = 0;
-  (v.panier||[]).forEach(l => { if(l.retour || l.avoirId || estLigneDepot(l) || estArticleSac(l)) return;
+  (v.panier||[]).forEach(l => { if(l.retour || l.avoirId || estLigneDepot(l) || estArticleSac(l) || l.ref==="RETOUCHE-CAISSE" || l.retoucheInfo) return;
     const p = pm[l.prodIdOriginal||l.id] || {}; if(estLigneArtisan(l, p)) return;
     const q = l.qty||1, pa = parseFloat(l.prixAchat ?? p.prixAchat);
     if(!(pa>0)) { sansPA += q; return; }
@@ -13805,7 +13805,7 @@ function renderMargeFinaleMois() {
   const now = new Date(), off = STATE.statOffsetMois||0;
   const d0 = new Date(now.getFullYear(), now.getMonth()+off, 1), d1 = new Date(d0.getFullYear(), d0.getMonth()+1, 0, 23,59,59,999);
   const prodMap = {}; (STATE.products||[]).forEach(p=>prodMap[p.id]=p);
-  let caHT = 0, caEtiqHT = 0, cout = 0, qte = 0, sansPA = 0, caSansPA = 0, caArtDep = 0, caDepot = 0, bonsOfferts = 0;
+  let caHT = 0, caEtiqHT = 0, cout = 0, qte = 0, sansPA = 0, caSansPA = 0, caArtDep = 0, caDepot = 0, bonsOfferts = 0, nbRetouches = 0, caRetouches = 0;
   const avoirMap = {}; (STATE.avoirs||[]).forEach(a=>avoirMap[a.id]=a);
   const listeSansPA = {};
   (STATE.ventes||[]).forEach(v => {
@@ -13819,6 +13819,8 @@ function renderMargeFinaleMois() {
       const p = prodMap[i.prodIdOriginal||i.id] || {};
       const signe = i.retour ? -1 : 1, q = (i.qty||1) * signe;
       let paye = 0; try { paye = calculerPrixPayeReel(v, i); } catch { paye = i.price||0; }
+      // v377 : retouches = prestation refacturée (couturière payée 10 €) → aucune marge, hors calcul
+      if(i.ref==="RETOUCHE-CAISSE" || p.ref==="RETOUCHE-CAISSE" || i.retoucheInfo) { nbRetouches += q; caRetouches += paye*q; return; }
       if(i.depotVente || p.depotVente) { caDepot += paye*q; caArtDep += paye*q; return; }
       if(estLigneArtisan(i, p)) { caArtDep += paye*q; return; }
       const pa = parseFloat(p.prixAchat ?? i.prixAchat) || 0;
@@ -13864,7 +13866,7 @@ function renderMargeFinaleMois() {
       ${tuile("Commission dépôt-vente", eur(comDepot), DEPOT_COMMISSION_PCT+" % de "+eur(caDepot)+" TTC vendus")}
       ${tuile("✅ Marge totale du mois (HT)", eur(margeTotale), "marge articles + commissions HT", "#993556")}
     </div>
-    <div style="font-size:10px;color:#aaa;margin-top:8px;line-height:1.5;">Calcul sur les articles de la boutique, avec le prix réellement payé par la cliente (remises article, remise globale, fidélité −15 %, réseaux…) et en déduisant les bons offerts (bienvenue, anniversaire). Les avoirs de retour, chèques cadeaux et bons dépôt-vente ne sont pas déduits : cet argent a déjà été encaissé. Les ventes des artisans et du dépôt-vente ne sont pas à toi : seule ta commission compte, dans la marge totale. Sacs et chèques cadeaux exclus.</div>
+    <div style="font-size:10px;color:#aaa;margin-top:8px;line-height:1.5;">Calcul sur les articles de la boutique, avec le prix réellement payé par la cliente (remises article, remise globale, fidélité −15 %, réseaux…) et en déduisant les bons offerts (bienvenue, anniversaire). Les avoirs de retour, chèques cadeaux et bons dépôt-vente ne sont pas déduits : cet argent a déjà été encaissé. Les ventes des artisans et du dépôt-vente ne sont pas à toi : seule ta commission compte, dans la marge totale. Sacs, chèques cadeaux et retouches exclus${nbRetouches?` (retouches : ${nbRetouches} · ${caRetouches.toFixed(2).replace(".",",")} € TTC, reversés à la couturière, marge 0)`:""}.</div>
     ${sansPA?`<div style="margin-top:8px;">
       <button onclick="STATE._voirSansPA=!STATE._voirSansPA;render()" style="background:#fff3e8;color:#854f0b;border:1px solid #f0d9bf;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;text-align:left;width:100%;">⚠️ ${sansPA} article(s) vendus sans prix d'achat (${eur(caSansPA)} TTC), non comptés dans la marge — ${STATE._voirSansPA?"▲ masquer":"▼ voir la liste"}</button>
       ${STATE._voirSansPA?`<div style="border:1px solid #f0d9bf;border-top:none;border-radius:0 0 8px 8px;max-height:320px;overflow:auto;">
