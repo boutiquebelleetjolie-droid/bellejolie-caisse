@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v379";
+const APP_VERSION = "v380";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3537,7 +3537,35 @@ setTimeout(() => {
   } catch(e) { console.error(e); }
 }, 14000);
 function marqueDepot(p) { const m = (p.marque||"").trim(); return m && !/^Dépôt ·/.test(m) ? m : (p.depotMarque||""); }
+// v380 : index des ventes par article (recalculé seulement si les ventes changent, ou après 2 s) — évite de relire
+// toutes les ventes pour chaque article de dépôt à chaque affichage (la page dépôt-vente mettait plusieurs secondes)
+let _idxVD = null;
+function indexVentesDepot() {
+  const A = STATE.ventes||[], B = (typeof VENTES_AUTRES!=="undefined" ? VENTES_AUTRES : []) || [], now = Date.now();
+  if(_idxVD && _idxVD.a===A && _idxVD.b===B && _idxVD.la===A.length && _idxVD.lb===B.length && now-_idxVD.t < 2000) return _idxVD.m;
+  const m = new Map();
+  for(const v of toutesVentesClientes()) {
+    if(v.annulee || v.test) continue;
+    const vus = new Set();
+    for(const x of (v.panier||[])) { if(x.retour) continue;
+      for(const k of [x.prodIdOriginal, x.id]) { if(!k || vus.has(k) || m.has(k)) continue; vus.add(k);
+        const item = (v.panier||[]).find(y=>!y.retour && (y.prodIdOriginal===k || y.id===k));
+        if(((v.articlesRetournes||{})[k]||0) >= (item.qty||1)) continue;
+        m.set(k, {v, item}); } }
+  }
+  _idxVD = {a:A, b:B, la:A.length, lb:B.length, t:now, m};
+  return m;
+}
 function getVenteInfoArticleDepot(prodId) {
+  const hit = indexVentesDepot().get(prodId);
+  if(!hit) return { vendu:false };
+  { const v = hit.v, item = hit.item, q = item.qty||1;
+    const remArt = item.remiseType==="pct" ? item.price*(parseFloat(item.remise||0)/100)*q : item.remiseType==="eur" ? parseFloat(item.remise||0) : 0;
+    const montant = Math.max(0, Math.round((item.price*q - remArt)*100)/100);
+    let paye = montant; try { paye = calculerPrixPayeReel(v, item)*q; } catch{}
+    return { vendu:true, date:v.date, montant, prixAffiche: item.price*q, paye: Math.round(paye*100)/100, vendeur: v.vendeur?.nom||"—", venteId: v.id }; }
+}
+function getVenteInfoArticleDepotLent(prodId) {
   // Toutes les boutiques : un article de dépôt transféré à Dreux garde le même identifiant
   for(const v of toutesVentesClientes()) {
     if(v.annulee || v.test) continue;
@@ -3555,8 +3583,20 @@ function getVenteInfoArticleDepot(prodId) {
 
 // Article de dépôt « encore en vente » alors qu'on l'a vu passer en caisse : on cherche pourquoi
 function motsNom(n) { return normStr(n||"").split(/[^a-z0-9]+/).filter(m=>m.length>2 && !["avec","pour","les","des","une"].includes(m)).map(m=>m.replace(/s$/,"")); }
+// v380 : tickets annulés indexés par article (calcul unique) ; la recherche « ressemblante » (lente) n'est faite
+// que pour les articles à stock 0 (vraiment suspects), plus pour chaque article en vente à chaque affichage
+let _idxAnnul = null;
+function annulesParArticle() {
+  const A = STATE.ventes||[];
+  if(_idxAnnul && _idxAnnul.a===A && _idxAnnul.l===A.length && Date.now()-_idxAnnul.t<2000) return _idxAnnul.m;
+  const m = new Map();
+  A.forEach(v => { if(!v.annulee || v.test) return; (v.panier||[]).forEach(l => { if(l.retour||l.avoirId||l.isChequeCadeau) return; const k = l.prodIdOriginal||l.id; if(!m.has(k)) m.set(k, []); if(!m.get(k).includes(v)) m.get(k).push(v); }); });
+  _idxAnnul = {a:A, l:A.length, t:Date.now(), m}; return m;
+}
 function indicesVenteDepot(p) {
   if(!p) return null;
+  if(p.stock>0) { const debut = p.dateDepot ? new Date(p.dateDepot+"T00:00:00") : null;
+    return {annules: (annulesParArticle().get(p.id)||[]).filter(v => !debut || new Date(v.date) >= debut), cands: []}; }
   const debut = p.dateDepot ? new Date(p.dateDepot+"T00:00:00") : null;
   const annules = [], cands = [];
   const mp = motsNom(p.name);
