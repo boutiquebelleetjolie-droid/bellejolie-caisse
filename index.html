@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v375";
+const APP_VERSION = "v376";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3737,7 +3737,10 @@ function renderBilanDepotVente() {
     const dp = parDeposante[k] = parDeposante[k] || {nom, deposes:0, vendus:0, ca:0, enVente:0, retires:0, bons:0, lots:0};
     const ids = [...new Set(lot.articleIds||[])];
     const lotDansPeriode = dansPeriode(lot.dateDepot+"T12:00:00");
-    if(lotDansPeriode) { dp.lots++; dp.deposes += ids.length; deposes += ids.length;
+    // v376 : chaque article compte à SA date de dépôt (articles ajoutés plus tard à un dépôt existant)
+    const nbDepPeriode = ids.filter(pid => { const pp = STATE.products.find(x=>x.id===pid); return dansPeriode(((pp&&pp.dateDepot)||lot.dateDepot||"")+"T12:00:00"); }).length;
+    if(nbDepPeriode) { dp.deposes += nbDepPeriode; deposes += nbDepPeriode; if(!lotDansPeriode) dp.lots++; }
+    if(lotDansPeriode) { dp.lots++;
       if(lot.creePar) { const vp = parVendeuse[lot.creePar] = parVendeuse[lot.creePar] || {nb:0, ca:0}; vp.lotsPris = (vp.lotsPris||0)+1; vp.articlesPris = (vp.articlesPris||0)+ids.length; } }
     bonsDuLot(lot).forEach(b => { if(dansPeriode(b.date)) dp.bons += b.montant||0; });
     ids.forEach(pid => {
@@ -3779,7 +3782,7 @@ function renderBilanDepotVente() {
     </div>
     ${ouvert?`
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin:12px 0;">
-      ${tuile("Articles déposés", deposes)}${tuile("Articles vendus", nbVendus)}${tuile("Encore en vente", enVente)}${tuile("Taux de vente", (deposes?Math.round(nbVendus/deposes*100):0)+" %")}
+      ${tuile("Articles déposés", deposes)}${tuile("Articles vendus", nbVendus)}${tuile("Encore en vente", enVente)}${tuile("Taux de vente (vendus ÷ vendus + en vente)", ((nbVendus+enVente)?Math.round(nbVendus/(nbVendus+enVente)*100):0)+" %")}
       ${tuile("Prix de vente des articles", eur(ca))}${tuile("CA encaissé (remises déduites)", eur(caPaye))}${tuile("Part boutique (encaissé − à reverser)", eur(caPaye-ca*pct/100), "#eaf3de")}${tuile("À reverser en bons ("+pct+" %)", eur(ca*pct/100))}${tuile("Bons déjà générés", eur(bonsTotal))}
     </div>
     ${retires?`<div style="font-size:11px;color:#888;margin-bottom:8px;">${retires} article(s) retiré(s) (rendus à la cliente).</div>`:""}
