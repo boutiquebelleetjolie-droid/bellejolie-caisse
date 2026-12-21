@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v382";
+const APP_VERSION = "v383";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -11088,6 +11088,24 @@ function fusionnerGroupesFiches(groupes) {
   setState(patch);
   if(typeof toast==="function") toast("✅ "+suppr.size+" fiche(s) fusionnée(s)"+(nbV?" · "+nbV+" ticket(s) rattaché(s)":""));
 };
+
+// v383 : vente flash — coffrets bijoux à 20 € vendus 15 € (−25 %) du lundi 21 au samedi 26 décembre 2026, dans chaque boutique
+setTimeout(function flashCoffrets() {
+  try {
+    if(new Date() > new Date("2026-12-26T23:59:59")) return;
+    const fl = "bj_flash_coffrets_v383__"+BOUTIQUE_ID_ACTUEL; if(localStorage.getItem(fl)==="ok") return;
+    const ids = (STATE.products||[]).filter(p => p && !p.depotVente && !p.artisanat && !p.retire && Math.abs((parseFloat(p.price)||0)-20)<0.01
+      && /coffret/.test(normStr(p.name||"")) && !/chaussette|trousse/.test(normStr(p.name||""))).map(p => p.id);
+    if(!ids.length) { setTimeout(flashCoffrets, 30000); return; }
+    const pid = "PR_FLASHCOF_"+BOUTIQUE_ID_ACTUEL;
+    const autres = (STATE.promotions||[]).filter(p => p.id!==pid);
+    const promo = {id:pid, nom:"⚡ Vente flash coffrets bijoux 15 €", type:"pct", remisePct:25, remiseEuro:0, panierQty:3, panierRemisePct:15,
+      dateDebut:"2026-12-21", dateFin:"2026-12-26", articles:ids, tousArticles:false, actif:true};
+    setState({promotions:[...autres, promo]});
+    localStorage.setItem(fl,"ok");
+    if(typeof toast==="function") toast("⚡ Vente flash : "+ids.length+" coffret(s) à 15 € jusqu'à samedi");
+  } catch(e) { console.warn("flash coffrets", e); }
+}, 7000);
 // v373 : chaussettes rangées dans « Accessoires » (ou sans catégorie) → catégorie « Chaussettes » (une fois par boutique)
 setTimeout(() => {
   try {
