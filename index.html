@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v383";
+const APP_VERSION = "v384";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -2024,6 +2024,25 @@ function objJourCalcBrut(date) {
 // Types : pct (% remise), soldes (% soldes), panier (3 achetés -15%, etc.)
 // Une promo s'applique automatiquement au scan si la date est dans la période
 
+
+// v384 : détail des articles d'une promo (voir, retirer, ajouter)
+function renderArticlesPromo(p) {
+  const esc = t => String(t??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const lignes = p.articles.map(id => { const a = (STATE.products||[]).find(x=>x.id===id);
+    if(!a) return `<div style="font-size:12px;color:#aaa;padding:4px 0;">Article de l'autre boutique</div>`;
+    const prixP = (p.type==="pct"||p.type==="soldes") ? +(a.price*(1-(p.remisePct||0)/100)).toFixed(2) : a.price;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;padding:5px 0;border-bottom:0.5px solid #f0ebee;">
+      <span><b>${esc(a.name)}</b> <span style="color:#999;">${esc(a.ref||"")} · stock ${a.stock||0}</span></span>
+      <span style="white-space:nowrap;"><s style="color:#aaa;">${eur(a.price)}</s> <b style="color:#993556;">${eur(prixP)}</b>
+      <button onclick="retirerArticlePromo('${p.id}','${a.id}')" title="Retirer de la promo" style="background:none;border:none;color:#a32d2d;cursor:pointer;font-size:14px;">✕</button></span></div>`; }).join("");
+  const q = normStr(STATE._promoAjoutQ||"");
+  const sugg = q.length>=2 ? (STATE.products||[]).filter(a => !p.articles.includes(a.id) && !a.retire && normStr(a.name+" "+(a.ref||"")).includes(q)).slice(0,8) : [];
+  return `<div style="margin-top:8px;min-width:320px;">${lignes}
+    <input id="promo-ajout-q" placeholder="➕ Ajouter un article (nom ou réf.)…" value="${esc(STATE._promoAjoutQ||"")}" oninput="STATE._promoAjoutQ=this.value;clearTimeout(window._pAq);window._pAq=setTimeout(()=>{render();const e=document.getElementById('promo-ajout-q');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},250)" style="width:100%;margin-top:8px;font-size:12px;box-sizing:border-box;"/>
+    ${sugg.map(a=>`<div onclick="ajouterArticlePromo('${p.id}','${a.id}')" style="cursor:pointer;font-size:12px;padding:5px 4px;border-bottom:0.5px solid #f0ebee;">➕ ${esc(a.name)} <span style="color:#999;">${eur(a.price)} · stock ${a.stock||0}</span></div>`).join("")}</div>`;
+}
+window.retirerArticlePromo = (pid, aid) => setState({promotions:(STATE.promotions||[]).map(p => p.id===pid ? {...p, articles:p.articles.filter(x=>x!==aid)} : p)});
+window.ajouterArticlePromo = (pid, aid) => { STATE._promoAjoutQ = ""; setState({promotions:(STATE.promotions||[]).map(p => p.id===pid ? {...p, articles:[...new Set([...p.articles, aid])]} : p)}); };
 function getPromoActive(productId, date) {
   const now = date || new Date();
   const promos = STATE.promotions||[];
@@ -21022,9 +21041,10 @@ function renderPromoArticles() {
               <div style="font-weight:600;font-size:13px;color:#333;">${p.nom}
                 <span style="background:#993556;color:#fff;font-size:11px;padding:1px 8px;border-radius:8px;margin-left:6px;">${p.type==="pct"||p.type==="soldes"?"-"+p.remisePct+"%":p.type==="euro"?"-"+p.remiseEuro+"€":p.panierQty+" achetés -"+p.panierRemisePct+"%"}</span>
               </div>
-              <div style="font-size:11px;color:#888;margin-top:2px;">${new Date(p.dateDebut).toLocaleDateString("fr-FR")} → ${new Date(p.dateFin).toLocaleDateString("fr-FR")} · ${p.tousArticles?"Tous articles":p.articles.length+" article(s)"}</div>
+              <div style="font-size:11px;color:#888;margin-top:2px;">${new Date(p.dateDebut).toLocaleDateString("fr-FR")} → ${new Date(p.dateFin).toLocaleDateString("fr-FR")} · ${p.tousArticles?"Tous articles":`<a href="#" onclick="STATE._promoVoir=(STATE._promoVoir==='${p.id}'?null:'${p.id}');render();return false;" style="color:#993556;font-weight:600;">${p.articles.length} article(s) ${STATE._promoVoir===p.id?"▲":"▼ voir"}</a>`}</div>
+              ${STATE._promoVoir===p.id && !p.tousArticles ? renderArticlesPromo(p) : ""}
             </div>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:6px;align-self:flex-start;">
               <button onclick="supprimerPromo('${p.id}')" style="background:none;border:1px solid #ddd;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:12px;color:#a32d2d;">Supprimer</button>
               <button onclick="togglePromo('${p.id}')" style="background:none;border:1px solid #ddd;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:12px;color:#854f0b;">Désactiver</button>
             </div>
