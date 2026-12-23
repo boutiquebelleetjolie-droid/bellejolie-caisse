@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v386";
+const APP_VERSION = "v387";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -8212,8 +8212,7 @@ window.addToCart = (id, tailleParam, couleurParam) => {
         ligne.price = prixPromo;
         ligne.prixOriginal = p.price;
         ligne.promoNom = promoActive.nom;
-        ligne.remise = String(remisePctPromo);
-        ligne.remiseType = "pct";
+        ligne.remise = ""; ligne.remiseType = ""; ligne.promoPct = remisePctPromo; // v387 : prix déjà remisé, pas de 2e remise
         ligne._promoAuto = true;
       }
       STATE.panier=[...STATE.panier, ligne];
@@ -8247,8 +8246,7 @@ window.addToCart = (id, tailleParam, couleurParam) => {
       ligne.price = prixPromo;
       ligne.prixOriginal = p.price;
       ligne.promoNom = promoActive.nom;
-      ligne.remise = String(remisePctPromo);
-      ligne.remiseType = "pct";
+      ligne.remise = ""; ligne.remiseType = ""; ligne.promoPct = remisePctPromo; // v387 : prix déjà remisé, pas de 2e remise
       ligne._promoAuto = true;
     }
     STATE.panier=[...STATE.panier, ligne];
