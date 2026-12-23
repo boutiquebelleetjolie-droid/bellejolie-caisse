@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v385";
+const APP_VERSION = "v386";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -506,7 +506,12 @@ function fusionnerProduits(base, arrivee) {
   (arrivee||[]).forEach(p => {
     if(!p || !p.id || suppr.has(p.id)) return;
     const ex = m.get(p.id);
-    if(!ex || (p.majLe||"") >= (ex.majLe||"")) m.set(p.id, (ex && ex.photo && !p.photo && p.aPhoto!==false) ? {...p, photo: ex.photo} : p);
+    if(!ex || (p.majLe||"") >= (ex.majLe||"")) {
+      let q = (ex && ex.photo && !p.photo && p.aPhoto!==false) ? {...p, photo: ex.photo} : p;
+      // v386 : une version venue d'un appareil pas à jour ne doit jamais effacer un prix d'achat déjà saisi
+      if(ex && !q.depotVente && !(parseFloat(q.prixAchat)>0) && parseFloat(ex.prixAchat)>0) q = {...q, prixAchat: ex.prixAchat};
+      m.set(p.id, q);
+    }
   });
   return [...m.values()];
 }
@@ -11432,7 +11437,7 @@ function renderProdModal() {
       +'<div>'
       +'<label style="font-size:11px;color:#185fa5;display:block;margin-bottom:2px;font-weight:500;">PA TTC (TVA 20%)</label>'
       +'<input type="number" step="0.01" value="'+(paTTC?String(paTTC):'')+'"'
-      +' oninput="STATE.prodForm._paTTCSaisi=this.value;"'
+      +' oninput="STATE.prodForm._paTTCSaisi=this.value;STATE.prodForm.prixAchat=parseFloat((parseFloat(this.value)/1.20).toFixed(4))||0;"'
       +' onblur="STATE.prodForm.prixAchat=parseFloat((parseFloat(this.value)/1.20).toFixed(4))||0;STATE.prodForm._paTTCSaisi=\'\';render()"'
       +' placeholder="0.00" style="width:100%;box-sizing:border-box;background:#eef4fd;border-color:#185fa5;"/>'
       +'</div>'
