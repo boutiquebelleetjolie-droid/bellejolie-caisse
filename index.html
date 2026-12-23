@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v384";
+const APP_VERSION = "v385";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -10543,10 +10543,13 @@ function renderStock() {
   const q = normStr(STATE.searchProd||"");
   const filtreDateStock = STATE.dateEtiqFiltreActif ? (STATE.dateEtiq||"") : "";
   const motsStock = q.split(/\s+/).filter(Boolean);
-  let filtered = STATE.products.filter(p=>{
+  // v385 : un code-barres scanné dans la recherche du Stock retrouve l'article (codes de variantes et anciens codes compris)
+  const brutStock = String(STATE.searchProd||"").trim();
+  const hitScan = (brutStock.length>=4 && !/\s/.test(brutStock) && typeof trouverParCodeBarre==="function") ? trouverParCodeBarre(brutStock) : null;
+  let filtered = hitScan ? [hitScan.p] : STATE.products.filter(p=>{
     if(p.retire) return false; // article retiré de la vente (fiche gardée pour l'historique des ventes)
     if(p.isChequeCadeau || p.isService) return false; // pas de vrai stock (chèques cadeaux, retouches)
-    const texte = normStr(p.name+" "+p.ref+" "+(p.marque||"")+(p.depotVente?" depot "+(p.depotClientPrenom||"")+" "+(p.depotClientNom||""):""));
+    const texte = normStr(p.name+" "+p.ref+" "+(p.marque||"")+" "+(p.barcode||"")+(p.depotVente?" depot "+(p.depotClientPrenom||"")+" "+(p.depotClientNom||""):""));
     return motsStock.every(m=>texte.includes(m));
   });
   if(filtreDateStock) {
