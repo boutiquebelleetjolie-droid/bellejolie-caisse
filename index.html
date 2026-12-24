@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v387";
+const APP_VERSION = "v388";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -1987,6 +1987,8 @@ function objJourCalcBrut(date) {
   const m = date.getMonth();
   const dow = date.getDay(); // 0=dim, 1=lun, 2=mar, 3=mer, 4=jeu, 5=ven, 6=sam
   if(dow===0) return 0; // dimanche fermé
+  // v388 : fermé le 25 décembre, le 1er janvier et le 1er mai → l'objectif du mois est réparti sur les autres jours
+  if((m===11 && date.getDate()===25) || (m===0 && date.getDate()===1) || (m===4 && date.getDate()===1)) return 0;
   const caM = OBJECTIFS_CHARTRES[m]||0;
   if(!caM) return 0;
 
