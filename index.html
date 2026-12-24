@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v390";
+const APP_VERSION = "v391";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -1798,13 +1798,17 @@ for(const m in OBJECTIFS_BOOST_CHARTRES) OBJECTIFS_BOOST_CHARTRES[m] = Math.roun
   if(OBJECTIFS_BOOST_CHARTRES[6] < OBJECTIFS_CHARTRES[6]*1.1) OBJECTIFS_BOOST_CHARTRES[6] = Math.round(OBJECTIFS_CHARTRES[6]*1.17);
   const eb = CIBLE_BOOST - MOIS.reduce((t,m)=>t+OBJECTIFS_BOOST_CHARTRES[m],0); OBJECTIFS_BOOST_CHARTRES[11] += eb; })();
 // v389 (24/12/2026) : décembre 2026 ramené à 13 500 € (conjoncture), boost +17 % ; la différence n'est pas reportée sur les autres mois
-OBJECTIFS_CHARTRES[11] = 13500; OBJECTIFS_BOOST_CHARTRES[11] = Math.round(13500*1.17); // Total annuel objectif secondaire : 210 834€
+(function() { const baisse = OBJECTIFS_CHARTRES[11] - 13500;
+  OBJECTIFS_CHARTRES[11] = 13500; OBJECTIFS_BOOST_CHARTRES[11] = Math.round(13500*1.17);
+  // v391 : la moitié de la baisse de décembre est reportée sur mai et juin (moitié chacun), boost au même rapport
+  if(baisse > 0) { const part = Math.round(baisse/2/2);
+    [4,5].forEach(m => { const r = (OBJECTIFS_BOOST_CHARTRES[m]||0)/(OBJECTIFS_CHARTRES[m]||1); OBJECTIFS_CHARTRES[m] += part; OBJECTIFS_BOOST_CHARTRES[m] = Math.round(OBJECTIFS_CHARTRES[m]*r); }); } })(); // Total annuel objectif secondaire : 210 834€
 
 // ── Objectifs de Dreux (ouverture le 25/11/2026) ──
 // Objectif = celui de Chartres −5 % (même saisonnalité, août fermé) ; boost = boost de Chartres −5 %.
 // Fermé le dimanche ET le lundi ; mardi et jeudi fermés de 13 h à 14 h (poids réduit ces jours-là).
 const DREUX_OUVERTURE = new Date(2026, 10, 25);
-const DREUX_COEFF = 0.95;
+const DREUX_COEFF = 0.85; // v391 (24/12/2026) : Dreux = Chartres −15 % (avant −5 %)
 const DREUX_POIDS_JOUR = {0:0, 1:0, 2:11*0.92, 3:18, 4:13*0.92, 5:18, 6:33}; // base Chartres, lundi fermé, pause midi mar/jeu
 function dreuxJourOuvert(d) {
   const dow = d.getDay();
