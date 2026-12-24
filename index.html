@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v388";
+const APP_VERSION = "v389";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -1796,7 +1796,9 @@ for(const m in OBJECTIFS_BOOST_CHARTRES) OBJECTIFS_BOOST_CHARTRES[m] = Math.roun
   const sB = MOIS.reduce((t,m)=>t+(OBJECTIFS_BOOST_CHARTRES[m]||0),0), kb = CIBLE_BOOST/sB;
   MOIS.forEach(m => OBJECTIFS_BOOST_CHARTRES[m] = Math.round((OBJECTIFS_BOOST_CHARTRES[m]||0)*kb));
   if(OBJECTIFS_BOOST_CHARTRES[6] < OBJECTIFS_CHARTRES[6]*1.1) OBJECTIFS_BOOST_CHARTRES[6] = Math.round(OBJECTIFS_CHARTRES[6]*1.17);
-  const eb = CIBLE_BOOST - MOIS.reduce((t,m)=>t+OBJECTIFS_BOOST_CHARTRES[m],0); OBJECTIFS_BOOST_CHARTRES[11] += eb; })(); // Total annuel objectif secondaire : 210 834€
+  const eb = CIBLE_BOOST - MOIS.reduce((t,m)=>t+OBJECTIFS_BOOST_CHARTRES[m],0); OBJECTIFS_BOOST_CHARTRES[11] += eb; })();
+// v389 (24/12/2026) : décembre 2026 ramené à 14 000 € (conjoncture), boost +17 % ; la différence n'est pas reportée sur les autres mois
+OBJECTIFS_CHARTRES[11] = 14000; OBJECTIFS_BOOST_CHARTRES[11] = Math.round(14000*1.17); // Total annuel objectif secondaire : 210 834€
 
 // ── Objectifs de Dreux (ouverture le 25/11/2026) ──
 // Objectif = celui de Chartres −5 % (même saisonnalité, août fermé) ; boost = boost de Chartres −5 %.
