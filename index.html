@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v393";
+const APP_VERSION = "v394";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -4835,12 +4835,14 @@ window.viderPanier = () => {
     STATE.panier=[]; STATE.remVal=""; STATE.remType="eur"; STATE.remGlobalMotif="";
     render();
   } else {
+    journaliserTicketSupprime("Supprimé par la gérante");
     STATE.panier=[]; STATE.remVal=""; STATE.remType="eur"; STATE.remGlobalMotif=""; render();
   }
 };
 
 window.logout = () => {
   if(STATE.panier && STATE.panier.length && !confirm("Un ticket est en cours. Voulez-vous supprimer ce ticket et quitter ?")) return;
+  if(STATE.panier && STATE.panier.length) journaliserTicketSupprime("Ticket supprimé à la déconnexion");
   try { localStorage.removeItem(cleTicketEnCours()); } catch(e) {}
   window._ticketRestaureFait = false;
   clearTimeout(_timerVerrouillage);
@@ -11140,23 +11142,17 @@ setTimeout(function flashCoffrets() {
   } catch(e) { console.warn("flash coffrets", e); }
 }, 7000);
 
-// v393 : ticket en cours sauvegardé → si la page se recharge, plante ou se ferme avant « Valider », le ticket revient
-// (évite un paiement carte passé au TPE sans vente en caisse) + alerte si on quitte la page avec un ticket en cours
-(function() {
-  const K = "bj_panier_encours__" + BOUTIQUE_ID_ACTUEL; let dernier = "";
-  setTimeout(() => {
-    try { const sv = JSON.parse(localStorage.getItem(K)||"null");
-      if(sv && (sv.panier||[]).length && !(STATE.panier||[]).length && Date.now()-sv.t < 12*3600e3) {
-        STATE.panier = sv.panier; if(sv.client && !STATE.client) STATE.client = sv.client; render();
-        alert("⚠️ Un ticket en cours n'avait pas été validé ("+sv.panier.length+" ligne(s), "+(sv.vendeur||"")+", "+new Date(sv.t).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+").\n\nIl a été remis dans le panier. Si la cliente a déjà payé par carte, encaisse-le ; sinon supprime-le.");
-      } } catch(e) {}
-    setInterval(() => { try { const p = STATE.panier||[]; const j = JSON.stringify(p);
-      if(j===dernier) return; dernier = j;
-      if(p.length) localStorage.setItem(K, JSON.stringify({panier:p, client:STATE.client||null, vendeur:STATE.vendeur?.nom||"", t:Date.now()}));
-      else localStorage.removeItem(K); } catch(e) {} }, 1500);
-  }, 4000);
-  window.addEventListener("beforeunload", e => { if((STATE.panier||[]).length) { e.preventDefault(); e.returnValue = ""; } });
-})();
+// v394 : alerte si on ferme / quitte la page avec un ticket en cours (le ticket est de toute façon sauvegardé et restauré)
+window.addEventListener("beforeunload", e => { if((STATE.panier||[]).length) { e.preventDefault(); e.returnValue = ""; } });
+// v394 : toute suppression d'un ticket non vide est notée dans le journal du Z (y compris par la gérante et à la déconnexion)
+function journaliserTicketSupprime(motif) {
+  try { if(!(STATE.panier||[]).length) return;
+    const articles = STATE.panier.filter(x=>!x.avoirId).map(x=>({nom:x.name, qty:x.qty||1, prix:x.price, remise:x.remise||"", remiseType:x.remiseType||""}));
+    const total = STATE.panier.filter(x=>!x.avoirId).reduce((t,x)=>{ const rem = x.remiseType==="pct" ? x.price*(parseFloat(x.remise||0)/100) : x.remiseType==="eur" ? parseFloat(x.remise||0) : 0; return t + Math.max(0, x.price-rem)*(x.qty||1); }, 0);
+    STATE.panierVides = [...(STATE.panierVides||[]), {id:uid("PV"), date:new Date().toISOString(), vendeur:STATE.vendeur?.nom||"?", articles, total, motif, client: STATE.client ? `${STATE.client.prenom} ${STATE.client.nom}` : ""}];
+    lsSet("bj_panier_vides", STATE.panierVides);
+  } catch(e) {}
+}
 // v373 : chaussettes rangées dans « Accessoires » (ou sans catégorie) → catégorie « Chaussettes » (une fois par boutique)
 setTimeout(() => {
   try {
