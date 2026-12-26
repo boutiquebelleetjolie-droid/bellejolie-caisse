@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v392";
+const APP_VERSION = "v393";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -11139,6 +11139,24 @@ setTimeout(function flashCoffrets() {
     if(typeof toast==="function") toast("⚡ Vente flash : "+ids.length+" coffret(s) à 15 € jusqu'à samedi");
   } catch(e) { console.warn("flash coffrets", e); }
 }, 7000);
+
+// v393 : ticket en cours sauvegardé → si la page se recharge, plante ou se ferme avant « Valider », le ticket revient
+// (évite un paiement carte passé au TPE sans vente en caisse) + alerte si on quitte la page avec un ticket en cours
+(function() {
+  const K = "bj_panier_encours__" + BOUTIQUE_ID_ACTUEL; let dernier = "";
+  setTimeout(() => {
+    try { const sv = JSON.parse(localStorage.getItem(K)||"null");
+      if(sv && (sv.panier||[]).length && !(STATE.panier||[]).length && Date.now()-sv.t < 12*3600e3) {
+        STATE.panier = sv.panier; if(sv.client && !STATE.client) STATE.client = sv.client; render();
+        alert("⚠️ Un ticket en cours n'avait pas été validé ("+sv.panier.length+" ligne(s), "+(sv.vendeur||"")+", "+new Date(sv.t).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+").\n\nIl a été remis dans le panier. Si la cliente a déjà payé par carte, encaisse-le ; sinon supprime-le.");
+      } } catch(e) {}
+    setInterval(() => { try { const p = STATE.panier||[]; const j = JSON.stringify(p);
+      if(j===dernier) return; dernier = j;
+      if(p.length) localStorage.setItem(K, JSON.stringify({panier:p, client:STATE.client||null, vendeur:STATE.vendeur?.nom||"", t:Date.now()}));
+      else localStorage.removeItem(K); } catch(e) {} }, 1500);
+  }, 4000);
+  window.addEventListener("beforeunload", e => { if((STATE.panier||[]).length) { e.preventDefault(); e.returnValue = ""; } });
+})();
 // v373 : chaussettes rangées dans « Accessoires » (ou sans catégorie) → catégorie « Chaussettes » (une fois par boutique)
 setTimeout(() => {
   try {
