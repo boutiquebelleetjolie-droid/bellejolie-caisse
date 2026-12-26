@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v391";
+const APP_VERSION = "v392";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -2088,7 +2088,7 @@ const PAY_MODES = [
   {key:"vinted", label:"Vinted (en ligne)",emoji:"🛍️", gerante:true},
 ];
 // v365 : mode « Vinted » = vente en ligne (Vinted Pro) : sort du stock, compte dans le CA, mais n'entre ni dans le tiroir ni dans le TPE.
-function payModesVisibles() { return PAY_MODES.filter(m => !m.gerante || ["V1"].includes(STATE.vendeur?.id)); }
+function payModesVisibles() { return PAY_MODES.filter(m => !m.gerante || ["V1","V6"].includes(STATE.vendeur?.id)); } // v392 : Leyna (V6) peut enregistrer les ventes Vinted
 
 // ─── HELPERS ────────────────────────────────────────────────────
 const eur = v => Number(v||0).toFixed(2).replace(".",",") + " €";
