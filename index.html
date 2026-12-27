@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v394";
+const APP_VERSION = "v395";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -13611,7 +13611,7 @@ function calculerRepartitionHoraire(weekday) {
 // ── v358 : Compteur de passages (entrées, sorties sans achat + raison) et taux de transformation ──
 const RAISONS_SANS_ACHAT = [["prix","💶 Prix"],["taille","📏 Taille manquante"],["style","👗 Pas trouvé son style"],["regarde","👀 Juste regardé"],["reviendra","🔁 Reviendra"],["autre","❓ Autre"]];
 function passagesDuJour(jour) { return (STATE.passages||[]).filter(p => dateLocaleStr(new Date(p.t))===jour); }
-function ticketsDuJourPassages(jour) { return (STATE.ventes||[]).filter(v => estTicketDeVente(v) && (v.total||0)>0 && dateLocaleStr(new Date(v.date))===jour).length; }
+function ticketsDuJourPassages(jour) { return (STATE.ventes||[]).filter(v => estTicketDeVente(v) && (v.total||0)>0 && v.payMode!=="vinted" && dateLocaleStr(new Date(v.date))===jour).length; } // v395 : ventes Vinted exclues (pas de passage en boutique)
 function ajouterPassage(type, raison) {
   const p = {id:uid("PAS"), t:new Date().toISOString(), type, ...(raison?{raison}:{}), v:STATE.vendeur?.id||""};
   STATE._choixRaison = false;
@@ -13647,6 +13647,32 @@ function renderCompteurPassages() {
       ${RAISONS_SANS_ACHAT.map(([k,l])=>`<button onclick="ajouterSortieSansAchat('${k}')" style="padding:7px 10px;border-radius:8px;border:1px solid #e8d8de;background:#fff;cursor:pointer;font-size:12px;">${l}</button>`).join("")}
     </div>`:""}
   </div>`;
+}
+
+// v395 : comptage clients (Dreux) — synthèse par semaine et par mois : entrées, tickets, transformation, sorties sans achat et raisons
+function renderPassagesSemaineMois() {
+  if(!passagesActifs()) return "";
+  const auj = new Date(), jours = [];
+  for(let i=0;i<150;i++){ const d=new Date(auj); d.setDate(d.getDate()-i); jours.push(dateLocaleStr(d)); }
+  const sem = {}, mois = {};
+  const lundi = j => { const d=new Date(j+"T12:00"); const k=(d.getDay()+6)%7; d.setDate(d.getDate()-k); return dateLocaleStr(d); };
+  jours.forEach(j => { const ps = passagesDuJour(j); const e = ps.filter(p=>p.type==="entree").length, sa = ps.filter(p=>p.type==="sortie");
+    if(!e && !sa.length) return; const t = ticketsDuJourPassages(j);
+    [[sem, lundi(j)], [mois, j.slice(0,7)]].forEach(([G,k]) => { const g = G[k] = G[k] || {e:0,t:0,s:0,r:{},jours:0}; g.e+=e; g.t+=t; g.s+=sa.length; g.jours++; sa.forEach(p=>{ g.r[p.raison||"autre"]=(g.r[p.raison||"autre"]||0)+1; }); }); });
+  if(!Object.keys(sem).length) return "";
+  const pct = (t,e) => e ? Math.round(Math.min(t,e)/e*100)+" %" : "—";
+  const td = 'style="padding:5px 6px;border-bottom:1px solid #f0ebee;text-align:center;white-space:nowrap;"';
+  const tab = (titre, G, lib) => { const ks = Object.keys(G).sort().reverse().slice(0, titre.includes("semaine")?8:6);
+    return `<div style="font-weight:500;font-size:12px;color:#666;margin:8px 0 6px;">${titre}</div><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <tr style="background:#f5f0f2;"><th ${td}>${titre.includes("semaine")?"Semaine du":"Mois"}</th><th ${td}>Jours comptés</th><th ${td}>Entrées</th><th ${td}>Entrées / jour</th><th ${td}>Tickets</th><th ${td}>Transfo.</th><th ${td}>Sans achat</th>${RAISONS_SANS_ACHAT.map(([,l])=>`<th ${td}>${l}</th>`).join("")}</tr>
+      ${ks.map(k=>{ const g=G[k]; return `<tr><td ${td}>${lib(k)}</td><td ${td}>${g.jours}</td><td ${td}><b>${g.e}</b></td><td ${td}>${g.jours?(g.e/g.jours).toFixed(1).replace(".",","):"—"}</td><td ${td}>${g.t}</td><td ${td}><b>${pct(g.t,g.e)}</b></td><td ${td}>${g.s}</td>${RAISONS_SANS_ACHAT.map(([r])=>`<td ${td}>${g.r[r]||""}</td>`).join("")}</tr>`; }).join("")}
+    </table></div>`; };
+  const MO = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+  return `<div style="background:#fafafa;border:0.5px solid #ebebeb;border-radius:10px;padding:10px 12px;margin-bottom:12px;">
+    <div style="font-weight:600;font-size:13px;color:#993556;">🚶 Clientes en boutique — par semaine et par mois</div>
+    ${tab("Par semaine", sem, k => new Date(k+"T12:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}))}
+    ${tab("Par mois", mois, k => MO[+k.slice(5,7)-1]+" "+k.slice(0,4))}
+    <div style="font-size:10px;color:#aaa;margin-top:4px;">Transformation = tickets ÷ entrées (objectif : 35 % et plus). Les tickets ne sont comptés que les jours où les entrées ont été notées.</div></div>`;
 }
 function renderTableauPassages() {
   if(!passagesActifs()) return "";
@@ -14128,6 +14154,8 @@ function renderStats() {
   });
 
   const ca=vf.reduce((s,v)=>s+v.total,0), nb=vf.length;
+  // v395 : part Vinted dans le CA (boutique / Vinted / total)
+  const caVinted=vf.reduce((s,v)=>s+(encaissementsParMode(v).vinted||0),0), nbVinted=vf.filter(v=>(encaissementsParMode(v).vinted||0)>0).length;
   const caSacTotal=vf.reduce((s,v)=>s+caSacVente(v),0);
   const pm=nb?(ca-caSacTotal)/nb:0;
   const mL={cb:"Carte bleue",especes:"Espèces",cheque:"Chèque",avoir:"Avoir",cadeau:"Carte cadeau",mixte:"Mixte",vinted:"🛍️ Vinted"};
@@ -14296,8 +14324,9 @@ function renderStats() {
     <!-- KPIs -->
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;">
       <div style="background:#f5f0f2;border-radius:10px;padding:12px 16px;">
-        <div style="font-size:12px;color:#888;margin-bottom:4px;">Chiffre d'affaires</div>
+        <div style="font-size:12px;color:#888;margin-bottom:4px;">Chiffre d'affaires total</div>
         <div style="font-size:22px;font-weight:500;">${eur(ca)}</div>
+        <div style="font-size:11px;color:#666;margin-top:2px;">🏬 Boutique : <b>${eur(ca-caVinted)}</b> · 🛍️ Vinted : <b>${eur(caVinted)}</b>${nbVinted?` (${nbVinted} vente${nbVinted>1?"s":""})`:""}</div>
         ${objCA?`<div style="font-size:11px;color:#aaa;margin-top:2px;">Obj : ${eur(objCA)} ${ca>=objCA?"✅":""} ${objCABoost?'— 🎯 Boost : '+eur(objCABoost)+' '+( ca>=objCABoost?"🏆":""):""}</div>`:""}
         ${objCA&&objCA>0?`<div style="background:#e8e0e4;border-radius:4px;height:6px;margin-top:4px;overflow:hidden;"><div style="height:100%;width:${Math.min(100,ca/objCA*100).toFixed(0)}%;background:${ca>=objCABoost?"#3b6d11":ca>=objCA?"#185fa5":"#993556"};border-radius:4px;"></div></div>`:""}
       </div>
@@ -14321,6 +14350,7 @@ function renderStats() {
 
     ${per==="jour"?renderPaceHoraireWidget():""}
     ${per==="jour"?renderTableauPassages():""}
+    ${renderPassagesSemaineMois()}
     ${per==="semaine"?renderPaceWidget("semaine"):""}
     ${per==="mois"?renderPaceWidget("mois"):""}
 
