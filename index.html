@@ -134,7 +134,7 @@ const BOUTIQUE_ADRESSE = "12 rue du Bois Merrain, 28000 Chartres";
 const BOUTIQUE_TVA = "FR82107298093";
 // Chartres fermée le lundi à partir du 1er janvier 2027
 const CHARTRES_LUNDI_FERME_DEPUIS = new Date(2027, 0, 1);
-const HORAIRES_CHARTRES = (new Date() >= CHARTRES_LUNDI_FERME_DEPUIS) ? "Mar–Sam : 10h00–18h30" : "Lun : 13h30–18h30 | Mar–Sam : 10h00–18h30 (dès janvier : fermé le lundi)";
+const HORAIRES_CHARTRES = (new Date() >= CHARTRES_LUNDI_FERME_DEPUIS && new Date() < new Date(2027,3,1)) ? "Mar–Sam : 10h00–18h30 (lundi fermé jusqu'à fin mars)" : "Lun : 13h30–18h30 | Mar–Sam : 10h00–18h30";
 const BOUTIQUE_HORAIRES = HORAIRES_CHARTRES;
 // Les deux boutiques, affichées sur tous les tickets (Chartres et Dreux)
 const ADRESSES_BOUTIQUES = [
@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v396";
+const APP_VERSION = "v397";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -2002,7 +2002,7 @@ function objJourCalcBrut(date) {
   // Lundi ouvert AP seulement → -20% (9%), Samedi +12% (31%), surplus redistribué sur Mer/Mar/Jeu/Ven
   const POIDS = {1:7, 2:11, 3:18, 4:13, 5:18, 6:33, 0:0};
   // Dès janvier 2027 : lundi fermé, l'objectif du mois se répartit sur mardi–samedi
-  const lundiFerme = date >= CHARTRES_LUNDI_FERME_DEPUIS;
+  const lundiFerme = date >= CHARTRES_LUNDI_FERME_DEPUIS && date < new Date(2027,3,1); // v397 : lundi fermé de janvier à fin mars 2027, réouvert à partir d'avril
   if(lundiFerme && dow===1) return 0;
   const pds = lundiFerme ? (POIDS[dow]||0)*100/93 : (POIDS[dow]||0);
   const nbJoursMois = new Date(date.getFullYear(),m+1,0).getDate();
