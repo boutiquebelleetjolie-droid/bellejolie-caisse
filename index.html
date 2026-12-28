@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v397";
+const APP_VERSION = "v398";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -12550,6 +12550,77 @@ function renderEspaceCompta() {
   ${actif==="compta" ? renderCompta() : actif==="factures" ? renderFacturesClients() : renderFacturesFourn()}`;
 }
 
+
+// v398 : envoyer un mail (invitation…) à tout le fichier clientes, en copie cachée, par paquets
+const INVITATION_VIP_SUJET = "✨ Vous êtes invitée : soirée VIP Belle&Jolie le mardi 5 janvier";
+const INVITATION_VIP_TEXTE = `Bonjour,
+
+Parce que vous faites partie de nos clientes fidèles, Belle&Jolie a le plaisir de vous convier à sa soirée VIP.
+
+📅 Mardi 5 janvier 2027
+🕖 de 18h30 à 20h30
+📍 Boutique Belle&Jolie, 31 place Rotrou, 28100 Dreux
+
+Au programme, tout au long de la soirée :
+
+💄 Des prestataires beauté : soins et conseils sur place, à tarifs exclusifs
+🧺 Nos artisans : une sélection de créations locales
+🥂 Des amuse-bouches servis tout au long de la soirée
+🎟️ Une tombola : un bon d'achat de 30 € à gagner
+
+🛍️ L'offre de la soirée : 2 achetés = le 3e offert*, et des remises privées supplémentaires, uniquement ce soir-là.
+
+L'entrée est libre : venez accompagnée de vos amies, de votre maman, de votre sœur… elles seront les bienvenues !
+
+Ça nous ferait plaisir de savoir qui vient pour bien vous accueillir : répondez simplement à ce mail ou écrivez-nous sur Instagram.
+
+Au plaisir de vous accueillir,
+
+Élodie et toute l'équipe Belle&Jolie
+
+*Le 3e article offert est le moins cher des trois. Hors vide-dressing, créations artisanales et promotions.
+
+Si vous ne souhaitez plus recevoir nos invitations, répondez « STOP » à ce mail.`;
+function emailsFichierClientes() {
+  const vus = new Set(), out = [];
+  (STATE.clients||[]).forEach(c => {
+    const e = String(c.email||"").trim().toLowerCase();
+    if(!/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/.test(e) || c.test || c.stopMail || vus.has(e)) return;
+    vus.add(e); out.push(e);
+  });
+  return out;
+}
+window.ouvrirInvitationMail = () => {
+  document.getElementById("bj-modal-invit")?.remove();
+  const emails = emailsFichierClientes(), TAILLE = 90, paquets = [];
+  for(let i=0;i<emails.length;i+=TAILLE) paquets.push(emails.slice(i,i+TAILLE));
+  const esc = t => String(t??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const ov = document.createElement("div"); ov.id = "bj-modal-invit";
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:12px;";
+  ov.innerHTML = '<div style="background:#fff;border-radius:12px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:16px;">'
+    + '<b style="font-size:16px;">✉️ Mail à tout le fichier clientes</b>'
+    + '<div style="font-size:13px;color:#555;margin:6px 0 10px;"><b>'+emails.length+'</b> adresse(s) e-mail valides (doublons retirés). Les adresses sont mises en <b>copie cachée (Cci)</b> : les clientes ne voient pas les autres.'+(paquets.length>1?' Envoi en <b>'+paquets.length+' mails</b> de '+TAILLE+' max pour ne pas être bloquée par la messagerie.':'')+'</div>'
+    + '<label style="font-size:12px;color:#777;">Objet</label><input id="inv-sujet" value="'+esc(INVITATION_VIP_SUJET)+'" style="width:100%;margin:2px 0 8px;">'
+    + '<label style="font-size:12px;color:#777;">Texte</label><textarea id="inv-texte" style="width:100%;height:200px;font-size:12px;margin-top:2px;">'+esc(INVITATION_VIP_TEXTE)+'</textarea>'
+    + '<div style="margin:12px 0 6px;font-weight:600;font-size:13px;">Pour chaque paquet :</div>'
+    + paquets.map((p,i) => '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;border:1px solid #f0e2e7;border-radius:8px;padding:8px;margin:6px 0;"><span style="font-size:13px;flex:1;min-width:120px;">Mail '+(i+1)+' · '+p.length+' clientes</span>'
+        + '<button class="btn-primary" style="width:auto;padding:6px 10px;" onclick="envoyerPaquetInvit('+i+')">📨 Ouvrir le mail</button>'
+        + '<button class="btn-ghost" style="width:auto;padding:6px 10px;" onclick="copierPaquetInvit('+i+')">📋 Copier les adresses</button></div>').join("")
+    + '<div style="font-size:11px;color:#888;margin-top:8px;">« Ouvrir le mail » ouvre ta messagerie avec les adresses en Cci, l\'objet et le texte. Si ta messagerie n\'ouvre rien ou coupe le texte, utilise « Copier les adresses » et colle-les dans le champ Cci. Pense à joindre le visuel de la soirée avant d\'envoyer.</div>'
+    + '<div style="text-align:right;margin-top:12px;"><button class="btn-ghost" style="width:auto;padding:8px 14px;" onclick="document.getElementById(\'bj-modal-invit\').remove()">Fermer</button></div></div>';
+  window._paquetsInvit = paquets;
+  document.body.appendChild(ov);
+};
+window.envoyerPaquetInvit = i => {
+  const p = (window._paquetsInvit||[])[i]; if(!p) return;
+  const sujet = document.getElementById("inv-sujet")?.value || "", texte = document.getElementById("inv-texte")?.value || "";
+  window.location.href = "mailto:boutiquebelleetjolie@gmail.com?bcc="+encodeURIComponent(p.join(","))+"&subject="+encodeURIComponent(sujet)+"&body="+encodeURIComponent(texte);
+};
+window.copierPaquetInvit = async i => {
+  const p = (window._paquetsInvit||[])[i]; if(!p) return;
+  try { await navigator.clipboard.writeText(p.join(", ")); const b = document.querySelectorAll("#bj-modal-invit button")[i*2+1]; if(b){ b.textContent = "✅ Copiées ("+p.length+")"; } }
+  catch(e) { const t = document.getElementById("inv-texte"); if(t){ t.value = p.join(", "); t.select(); } }
+};
 function renderCRM() {
   const s=normStr(STATE.searchProd||"");
   const filtered=STATE.clients.filter(c=>clienteCorrespond(c, STATE.searchProd));
@@ -12559,6 +12630,7 @@ function renderCRM() {
     <div style="display:flex;gap:10px;margin-bottom:14px;">
       <input value="${STATE.searchProd||""}" id="stock-search2" oninput="STATE.searchProd=this.value;clearTimeout(window._spTimer);window._spTimer=setTimeout(renderStockOnly,300)" placeholder="Nom, téléphone ou email..." style="flex:1;"/>
       <button onclick="openClientModal(null)" class="btn-primary" style="width:auto;padding:8px 16px;">+ Nouveau client</button>
+      ${STATE.vendeur?.id==="V1" ? `<button onclick="ouvrirInvitationMail()" class="btn-ghost" style="width:auto;padding:8px 12px;">✉️ Mail à toutes</button>` : ""}
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:12px;">
       ${filtered.map(c=>{
