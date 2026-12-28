@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v395";
+const APP_VERSION = "v396";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -13650,6 +13650,28 @@ function renderCompteurPassages() {
 }
 
 // v395 : comptage clients (Dreux) — synthèse par semaine et par mois : entrées, tickets, transformation, sorties sans achat et raisons
+
+// v396 : tous les lundis depuis l'ouverture (CA, tickets, marge) + moyenne — pour juger si le lundi est rentable
+function renderCAParJourSemaine() {
+  if(!["V1"].includes(STATE.vendeur?.id)) return "";
+  const parJour = {};
+  (STATE.ventes||[]).forEach(v => { if(v.test||v.annulee) return; const d = new Date(v.date); if(d.getDay()!==1) return; const j = dateLocaleStr(d);
+    const g = parJour[j] = parJour[j] || {ca:0,t:0}; g.ca += v.total||0; if(estTicketDeVente(v) && (v.total||0)>0) g.t++; });
+  const js = Object.keys(parJour).filter(j=>parJour[j].ca>0).sort();
+  if(!js.length) return "";
+  const tauxMarge = 0.65, mg = ca => ca/1.2*tauxMarge;
+  const tot = js.reduce((a,j)=>{a.ca+=parJour[j].ca;a.t+=parJour[j].t;return a;},{ca:0,t:0}), n = js.length;
+  const td = 'style="padding:5px 6px;border-bottom:1px solid #f0ebee;text-align:center;white-space:nowrap;"';
+  return `<div style="background:#fafafa;border:0.5px solid #ebebeb;border-radius:10px;padding:10px 12px;margin-bottom:12px;">
+    <div style="font-weight:600;font-size:13px;color:#993556;margin-bottom:6px;">📅 Les lundis depuis l'ouverture</div>
+    <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <tr style="background:#f5f0f2;"><th ${td}>Lundi</th><th ${td}>CA TTC</th><th ${td}>Tickets</th><th ${td}>Marge HT estimée*</th></tr>
+      ${js.map(j=>`<tr><td ${td}>${new Date(j+"T12:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric"})}</td><td ${td}>${eur(parJour[j].ca)}</td><td ${td}>${parJour[j].t}</td><td ${td}>${eur(mg(parJour[j].ca))}</td></tr>`).join("")}
+      <tr style="font-weight:600;background:#f9f3f6;"><td ${td}>Moyenne (${n} lundi${n>1?"s":""})</td><td ${td}>${eur(tot.ca/n)}</td><td ${td}>${(tot.t/n).toFixed(1).replace(".",",")}</td><td ${td}>${eur(mg(tot.ca/n))}</td></tr>
+      <tr style="font-weight:600;"><td ${td}>Total</td><td ${td}>${eur(tot.ca)}</td><td ${td}>${tot.t}</td><td ${td}>${eur(mg(tot.ca))}</td></tr>
+    </table></div>
+    <div style="font-size:10px;color:#aaa;margin-top:4px;">* Marge estimée = CA ÷ 1,2 × 65 %. Le lundi est rentable si cette marge dépasse le coût des heures de vendeuse du lundi (le loyer est payé de toute façon).</div></div>`;
+}
 function renderPassagesSemaineMois() {
   if(!passagesActifs()) return "";
   const auj = new Date(), jours = [];
@@ -14351,6 +14373,7 @@ function renderStats() {
     ${per==="jour"?renderPaceHoraireWidget():""}
     ${per==="jour"?renderTableauPassages():""}
     ${renderPassagesSemaineMois()}
+    ${renderCAParJourSemaine()}
     ${per==="semaine"?renderPaceWidget("semaine"):""}
     ${per==="mois"?renderPaceWidget("mois"):""}
 
