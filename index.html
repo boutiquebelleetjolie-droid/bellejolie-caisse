@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v399";
+const APP_VERSION = "v400";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -3289,11 +3289,13 @@ try {
   const flag32 = "bj_3pour2_2026__"+BOUTIQUE_ID_ACTUEL;
   if(!localStorage.getItem(flag32)) {
     STATE.remiseProgressive = {...(STATE.remiseProgressive||{}), active:true, testMode:false, mode:"lot", lotQty:3,
-      nom:"Vente privée 3 pour 2", dateDebut:"2026-12-29", dateFin:"2027-01-05"};
+      nom:"Vente privée 3 pour 2", dateDebut:"2026-12-30", dateFin:"2027-01-05"};
     lsSet("bj_remise_progressive", STATE.remiseProgressive);
     localStorage.setItem(flag32, "1");
   }
 } catch(e) { console.error("Réglage 3 pour 2 :", e); }
+// v400 : le 3 pour 2 commence le mercredi 30/12/2026 (et non le 29)
+try { if(STATE.remiseProgressive && STATE.remiseProgressive.dateDebut==="2026-12-29") { STATE.remiseProgressive = {...STATE.remiseProgressive, dateDebut:"2026-12-30"}; lsSet("bj_remise_progressive", STATE.remiseProgressive); } } catch(e) {}
 // 23/11/2026 : registre du personnel — ajout de Noémie Tourneux et Clara Marques Coadalen (DPAE)
 setInterval(() => {
   try {
