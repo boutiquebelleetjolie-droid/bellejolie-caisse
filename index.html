@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v400";
+const APP_VERSION = "v401";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -14447,7 +14447,6 @@ function renderStats() {
     ${per==="jour"?renderPaceHoraireWidget():""}
     ${per==="jour"?renderTableauPassages():""}
     ${renderPassagesSemaineMois()}
-    ${renderCAParJourSemaine()}
     ${per==="semaine"?renderPaceWidget("semaine"):""}
     ${per==="mois"?renderPaceWidget("mois"):""}
 
@@ -14629,7 +14628,6 @@ function renderStats() {
     })()}
     `:""}
 
-    ${per==="detail_jour"?renderAnalyseMidi():""}
     ${per==="detail_jour"?`
     <!-- VUE DETAIL HEURE PAR HEURE -->
     ${(()=>{
