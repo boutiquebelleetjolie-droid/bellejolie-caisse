@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v398";
+const APP_VERSION = "v399";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -1700,6 +1700,7 @@ const CATEGORIES_VETEMENTS = ["Robes","Hauts","Pantalons","Jupes","Shorts","Vest
 // Pack de templates prêts à l'emploi pour les emails promo (individuel et groupé)
 // Format : [label affiché sur le bouton, message (avec [Prénom] à remplacer), objet de l'email]
 const PROMO_TEMPLATES = [
+  ["🥂 Soirée VIP 5 janvier","Bonjour [Prénom],\n\nParce que vous faites partie de nos clientes fidèles, Belle&Jolie a le plaisir de vous convier à sa soirée VIP.\n\n📅 Mardi 5 janvier 2027\n🕖 de 18h30 à 20h30\n📍 Boutique Belle&Jolie, 31 place Rotrou, 28100 Dreux\n\nAu programme, tout au long de la soirée :\n\n💄 Des prestataires beauté : soins et conseils sur place, à tarifs exclusifs\n🧺 Nos artisans : une sélection de créations locales\n🥂 Des amuse-bouches servis tout au long de la soirée\n🎟️ Une tombola : un bon d'achat de 30 € à gagner\n\n🛍️ L'offre de la soirée : 2 achetés = le 3e offert*, et des remises privées supplémentaires, uniquement ce soir-là.\n\nL'entrée est libre : venez accompagnée de vos amies, de votre maman, de votre sœur… elles seront les bienvenues !\n\nÇa nous ferait plaisir de savoir qui vient pour bien vous accueillir : répondez simplement à ce mail ou écrivez-nous sur Instagram.\n\nAu plaisir de vous accueillir,\n\nÉlodie et toute l'équipe Belle&Jolie\n\n*Le 3e article offert est le moins cher des trois. Hors vide-dressing, créations artisanales et promotions.\n\nSi vous ne souhaitez plus recevoir nos invitations, répondez « STOP » à ce mail.","✨ Vous êtes invitée : soirée VIP Belle&Jolie le mardi 5 janvier"],
   ["👗 Dépôt-vente","Bonjour [Prénom],\n\nC'est la grande nouveauté de la rentrée chez Belle&Jolie : le dépôt-vente en boutique ! Le premier dépôt a lieu samedi prochain, le 17 octobre.\n\nVotre dressing déborde de pièces que vous ne portez plus ? Offrez-leur une seconde vie et renouvelez votre garde-robe sans vous ruiner.\n\nComment ça marche :\n• Vous déposez jusqu'à 10 articles.\n• Nous sélectionnons les articles et fixons le prix de vente ensemble.\n• Vos articles sont mis en vente pendant 1 mois.\n• 80 % du prix de vente vous revient en bon d'achat, valable 3 mois sur votre compte fidélité.\n• Passé ce délai, les articles non vendus sont à récupérer, ou peuvent être renouvelés une seule fois pour un mois supplémentaire.\n\n⚠️ L'inscription à l'avance est obligatoire : passez nous voir en boutique ou envoyez-nous un message sur nos réseaux sociaux pour réserver votre place.\n\nNous avons hâte de découvrir vos trésors !\n\nÉlodie et toute l'équipe Belle&Jolie\n\nBelle&Jolie — 12 rue du Bois Merrain, Chartres\nLundi : 13h30–18h30 · Mardi au Samedi : 10h00–18h30","Samedi 17 octobre : notre 1er dépôt-vente en boutique 👗"],
   ["🌸 Nouveautés","Bonjour [Prénom],\n\nDe nouvelles pièces viennent d'arriver en boutique et on a tout de suite pensé à vous ! 🌸\n\nVenez découvrir nos dernières nouveautés avant qu'elles ne partent — les tailles s'envolent vite chez nous 😉\n\nOn vous attend avec le sourire !\n\nBelle&Jolie — 12 rue du Bois Merrain, Chartres\nLundi : 13h30–18h30 · Mardi au Samedi : 10h00–18h30","Nouvelles collections Belle&Jolie 🌸"],
   ["🏷️ Promo / Soldes","Bonjour [Prénom],\n\nPetite surprise cette semaine : -XX% sur une sélection d'articles jusqu'au [date] !\n\nUne belle occasion de se faire plaisir 😍 Venez vite, les meilleures pièces partent en premier !\n\nBelle&Jolie — 12 rue du Bois Merrain, Chartres\nLundi : 13h30–18h30 · Mardi au Samedi : 10h00–18h30","Offre exclusive Belle&Jolie 🏷️"],
@@ -12630,7 +12631,6 @@ function renderCRM() {
     <div style="display:flex;gap:10px;margin-bottom:14px;">
       <input value="${STATE.searchProd||""}" id="stock-search2" oninput="STATE.searchProd=this.value;clearTimeout(window._spTimer);window._spTimer=setTimeout(renderStockOnly,300)" placeholder="Nom, téléphone ou email..." style="flex:1;"/>
       <button onclick="openClientModal(null)" class="btn-primary" style="width:auto;padding:8px 16px;">+ Nouveau client</button>
-      ${STATE.vendeur?.id==="V1" ? `<button onclick="ouvrirInvitationMail()" class="btn-ghost" style="width:auto;padding:8px 12px;">✉️ Mail à toutes</button>` : ""}
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:12px;">
       ${filtered.map(c=>{
