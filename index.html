@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v402";
+const APP_VERSION = "v403";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -6809,6 +6809,34 @@ window.addRetour = (pid, taille, couleur) => {
   let prixPayeReel = null;
   if(ligneOrigine && venteOrigine) {
     prixPayeReel = calculerPrixPayeReel(venteOrigine, ligneOrigine);
+    // v403 : offre « lot » (3 pour 2) : si le retour fait perdre l'offre, on défalque l'article offert du remboursement
+    try {
+      if((parseInt(venteOrigine.progOfferts)||0)>0 && (parseFloat(venteOrigine.remiseProg)||0)>0) {
+        const lotN = Math.max(2, parseInt(venteOrigine.progLotQty)||parseInt(STATE.remiseProgressive?.lotQty)||3);
+        const sansProg = calculerPrixPayeReel({...venteOrigine, remiseProg:0, progOfferts:0}, ligneOrigine);
+        const eligible = l => !l.retour && !l.avoirId && !estLigneDepot(l) && !estLigneCadeauOuService(l) && !estVideDressingMagasin(l) && !estArticleSac(l) && (parseFloat(l.price)||0)>=1 && l.ref!=="SAC-CAISSE" && l.ref!=="RETOUCHE-CAISSE"
+          && !((parseFloat(l.remise||0)>0 && venteOrigine.vendeur?.id!=="V1") || l._promoAuto) && !estLigneArtisan(l, (STATE.products||[]).find(p=>p.id===(l.prodIdOriginal||l.id))||{});
+        const cle = l => (l.prodIdOriginal||l.id)+"|"+(l.taille||"")+"|"+(l.couleur||"");
+        const puN = l => { const r = l.remiseType==="pct" ? l.price*(parseFloat(l.remise||0)/100) : l.remiseType==="eur" ? parseFloat(l.remise||0)/(l.qty||1) : 0; return Math.max(0, l.price-r); };
+        // articles déjà rendus sur cette vente (tickets précédents + panier en cours)
+        const rendus = {};
+        (STATE.ventes||[]).filter(x=>!x.annulee).forEach(x => (x.panier||[]).forEach(l => { if(l.retour && l.retourVenteId===venteOrigineId) rendus[cle(l)] = (rendus[cle(l)]||0)+(l.qty||1); }));
+        (STATE.panier||[]).forEach(l => { if(l.retour && l.retourVenteId===venteOrigineId) rendus[cle(l)] = (rendus[cle(l)]||0)+(l.qty||1); });
+        const unitesAvant = [];
+        (venteOrigine.panier||[]).forEach(l => { if(!eligible(l)) return; let q = l.qty||1; const k = cle(l); const r = Math.min(q, rendus[k]||0); rendus[k] = (rendus[k]||0)-r; q -= r; for(let i=0;i<q;i++) unitesAvant.push({k, p:puN(l)}); });
+        const offre = u => { const t = u.map(x=>x.p).sort((x,y)=>y-x); let s=0; for(let i=lotN-1;i<t.length;i+=lotN) s+=t[i]; return s; };
+        const kRet = cle(ligneOrigine);
+        if(eligible(ligneOrigine)) {
+          const iRet = unitesAvant.findIndex(x=>x.k===kRet);
+          if(iRet>=0) {
+            const unitesApres = unitesAvant.filter((_,i)=>i!==iRet);
+            const perte = offre(unitesAvant) - offre(unitesApres);
+            prixPayeReel = Math.max(0, +(sansProg - perte).toFixed(2));
+            if(perte>0.001) setTimeout(()=>alert("🎁 Vente en "+lotN+" pour "+(lotN-1)+" : avec ce retour, la cliente n'a plus droit à l'article offert.\n\nL'article offert ("+eur(perte)+") est déduit du remboursement → remboursé "+eur(prixPayeReel)+"."), 50);
+          }
+        }
+      }
+    } catch(e) { console.error("Retour 3 pour 2 :", e); }
   }
 
   if(ligneOrigine) {
