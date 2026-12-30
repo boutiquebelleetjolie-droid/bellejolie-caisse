@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v401";
+const APP_VERSION = "v402";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -6761,7 +6761,21 @@ function calculerPrixPayeReel(venteOrigine, ligneOrigine) {
   const tauxRemPanier = baseRemPanierV>0 && !horsRem(ligneOrigine) ? remPanier/baseRemPanierV : 0;
   const autres = (venteOrigine.remiseHorsSacVD ? 0 : (parseFloat(venteOrigine.remise)||0)) + (parseFloat(venteOrigine.remiseFid)||0) + (parseFloat(venteOrigine.remiseChaussures)||0) + (baseProg>0 ? 0 : remProg);
   const tauxGlobal = (sousTotalVente>0 ? autres/sousTotalVente : 0) + tauxRemPanier;
-  const pu = puApresRemiseArticle*(1-tauxGlobal) - (tauxProg>0 && eligibleProg(ligneOrigine) ? puApresRemiseArticle*tauxProg : 0);
+  // v402 : offre « lot » (3 pour 2) : la remise porte uniquement sur l'article offert (le moins cher de chaque lot), pas répartie sur tout
+  let remProgLigne = (tauxProg>0 && eligibleProg(ligneOrigine)) ? puApresRemiseArticle*tauxProg : 0;
+  if(remProg>0 && baseProg>0 && (parseInt(venteOrigine.progOfferts)||0)>0) {
+    const unites = [];
+    (venteOrigine.panier||[]).forEach((l,idx) => { if(eligibleProg(l)) { const q = l.qty||1, p = puNetLigne(l); for(let k=0;k<q;k++) unites.push({idx, p}); } });
+    unites.sort((x,y) => y.p-x.p || y.idx-x.idx);
+    const lotN = Math.max(2, parseInt(venteOrigine.progLotQty)||parseInt(STATE.remiseProgressive?.lotQty)||3);
+    const offParLigne = {}; let somme = 0;
+    for(let k=lotN-1; k<unites.length; k+=lotN) { offParLigne[unites[k].idx] = (offParLigne[unites[k].idx]||0) + unites[k].p; somme += unites[k].p; }
+    if(Math.abs(somme-remProg) < 0.05) {
+      const idx = (venteOrigine.panier||[]).indexOf(ligneOrigine);
+      remProgLigne = (offParLigne[idx]||0)/(ligneOrigine.qty||1);
+    }
+  }
+  const pu = puApresRemiseArticle*(1-tauxGlobal) - remProgLigne;
   return Math.max(0, +pu.toFixed(2));
 }
 
@@ -8715,7 +8729,7 @@ window.validerPaiement = () => {
     const vente = {
       id:uid("V"), date:new Date().toISOString(),
       panier:[...STATE.panier], client:STATE.client, vendeur:STATE.vendeur,
-      remise:calcPanier().remGlobal, remiseFid:calcPanier().remiseFidMontant||0, remiseProg:calcPanier().remiseProgMontant||0, progOfferts:calcPanier().remiseProgPalier?.nbOfferts||0,
+      remise:calcPanier().remGlobal, remiseFid:calcPanier().remiseFidMontant||0, remiseProg:calcPanier().remiseProgMontant||0, progOfferts:calcPanier().remiseProgPalier?.nbOfferts||0, progLotQty:(calcPanier().remiseProgPalier?.lot ? calcPanier().remiseProgPalier.qty : 0),
       remType:STATE.remType||"", remVal:STATE.remVal||"", remiseMotif:STATE.remGlobalMotif||"", remiseHorsSacVD:true,
       total:getCaisseTotal(), mixed:STATE.payMixed,
       pays:JSON.parse(JSON.stringify(STATE.pays)),
@@ -8861,7 +8875,7 @@ window.validerPaiement = () => {
     id:uid("V"), date:new Date().toISOString(),
     boutiqueId: BOUTIQUE_CONFIG.id,   // Identifiant boutique pour future synchro multi-boutiques
     panier:[...STATE.panier], client:STATE.client, clientId:STATE.client?.id||null, vendeur:STATE.vendeur,
-    remise:remGlobal, remiseFid:remiseFidMontant||0, remiseProg:remiseProgMontant||0, progOfferts:(calcPanier().remiseProgPalier?.nbOfferts)||0,
+    remise:remGlobal, remiseFid:remiseFidMontant||0, remiseProg:remiseProgMontant||0, progOfferts:(calcPanier().remiseProgPalier?.nbOfferts)||0, progLotQty:(calcPanier().remiseProgPalier?.lot ? calcPanier().remiseProgPalier.qty : 0),
     remiseChaussures:remiseChaussuresMontant||0, remiseChaussuresArticle:promoChaussuresInfo?promoChaussuresInfo.nom:"",
     ...(STATE.ressaisieSansStock && STATE.vendeur.id==="V1" ? {ressaisie:true} : {}),
     remType:STATE.remType||"", remVal:STATE.remVal||"", remiseMotif:STATE.remGlobalMotif||"", remiseHorsSacVD:true,
