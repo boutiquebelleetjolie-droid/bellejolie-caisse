@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v409";
+const APP_VERSION = "v410";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -15456,8 +15456,6 @@ window.imprimerOctobreRose = (annee) => {
     <tr class="tot"><td>Montant reversé (10 %)</td><td class="r">${eur(ca*0.10)}</td></tr></table>
     <h2>Par article</h2><table><tr><th>Article</th><th class="r">Qté</th><th class="r">CA</th></tr>
     ${Object.entries(parArticle).sort((a,b)=>b[1].ca-a[1].ca).map(([k,a])=>`<tr><td>${k}</td><td class="r">${a.qty}</td><td class="r">${eur(a.ca)}</td></tr>`).join("")}</table>
-    <h2>Détail vente par vente</h2><table><tr><th>Date</th><th>Article</th><th>Couleur / taille</th><th class="r">Qté</th><th class="r">Prix payé</th></tr>
-    ${lignes.map(l=>`<tr><td>${new Date(l.date).toLocaleDateString("fr-FR")}</td><td>${l.article}${l.retour?" (retour)":""}</td><td>${[l.couleur,l.taille].filter(Boolean).join(" · ")||"—"}</td><td class="r">${l.qty}</td><td class="r">${eur(l.montant)}</td></tr>`).join("")}</table>
     <script>window.onload=()=>window.print()<\/script></body></html>`;
   const w = window.open("","_blank","width=760,height=900"); if(w) { w.document.write(html); w.document.close(); }
 };
