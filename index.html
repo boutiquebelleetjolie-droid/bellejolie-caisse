@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v408";
+const APP_VERSION = "v409";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -15606,7 +15606,12 @@ window.imprimerFactureCommission = (artisan) => {
   const iaChk = infosArtisan(artisan);
   if((!iaChk.adresse || !iaChk.siret) && confirm("Il manque "+(!iaChk.adresse?"l'adresse":"le SIRET")+" de "+artisan+" sur la facture.\n\nLes compléter maintenant ?")) { editerInfosArtisan(artisan); }
   const lignes = ventesArtisans(debut, fin).filter(l=>l.artisan===artisan && dateLocaleStr(new Date(l.date))>=ARTISANS_MANDAT_DEPUIS);
-  if(!lignes.length) { alert("Aucune vente de "+artisan+" en "+libelle+" (Chartres + Dreux).\n\nVérifiez le mois affiché en haut du bilan artisans : changez de mois avec les flèches ◀ ▶."); return; }
+  // v409 : Saby Love Couture (couturière) : les retouches du mois sont ajoutées, sans commission
+  const avecRetouches = /saby/.test(normStr(artisan||""));
+  const dRet = new Date(debut+"T12:00:00");
+  const retouchesF = avecRetouches ? retouchesDuMois({annee:dRet.getFullYear(), mois:dRet.getMonth()}) : [];
+  const totalRet = Math.round(retouchesF.reduce((s,r)=>s+partCouturiere(r),0)*100)/100;
+  if(!lignes.length && !retouchesF.length) { alert("Aucune vente de "+artisan+" en "+libelle+" (Chartres + Dreux).\n\nVérifiez le mois affiché en haut du bilan artisans : changez de mois avec les flèches ◀ ▶."); return; }
   const ca = Math.round(lignes.reduce((s,l)=>s+l.montant,0)*100)/100;
   const comTTC = Math.round(lignes.reduce((s,l)=>s+(l.com||0),0)*100)/100;
   const comHT = Math.round(comTTC/1.2*100)/100, tva = Math.round((comTTC-comHT)*100)/100;
@@ -15626,14 +15631,18 @@ window.imprimerFactureCommission = (artisan) => {
       <tr><td>Commission HT</td><td class="r">${eur(comHT)}</td></tr>
       <tr><td>TVA 20 %</td><td class="r">${eur(tva)}</td></tr>
       <tr class="tot"><td>Commission TTC (retenue sur les ventes)</td><td class="r">${eur(comTTC)}</td></tr>
-      <tr class="tot"><td>Net reversé à l'artisan</td><td class="r">${eur(ca-comTTC)}</td></tr></table>
+      ${retouchesF.length?`<tr><td>Retouches réalisées (${retouchesF.length}) — prestation, sans commission</td><td class="r">${eur(totalRet)}</td></tr>`:""}
+      <tr class="tot"><td>Net reversé à l'artisan${retouchesF.length?" (ventes + retouches)":""}</td><td class="r">${eur(ca-comTTC+totalRet)}</td></tr></table>
     ${(()=>{ // v407 : détail des articles vendus (regroupés par article)
       const g = {}; lignes.forEach(l => { const k = String(l.article||"Article").trim(); const q = l.retour ? -Math.abs(l.qty) : l.qty; g[k] = g[k] || {q:0, m:0}; g[k].q += q; g[k].m += l.montant; });
       const rows = Object.entries(g).sort((x,y)=>y[1].m-x[1].m);
       return `<h3 style="font-size:14px;color:#993556;margin:22px 0 0;">Détail des articles vendus</h3>
       <table><tr><th>Article</th><th class="r">Quantité</th><th class="r">Montant TTC</th></tr>
       ${rows.map(([n,v])=>`<tr><td>${n.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</td><td class="r">${v.q}</td><td class="r">${eur(Math.round(v.m*100)/100)}</td></tr>`).join("")}
-      <tr class="tot"><td>Total</td><td class="r">${rows.reduce((s,[,v])=>s+v.q,0)}</td><td class="r">${eur(ca)}</td></tr></table>`; })()}
+      <tr class="tot"><td>Total</td><td class="r">${rows.reduce((s,[,v])=>s+v.q,0)}</td><td class="r">${eur(ca)}</td></tr></table>${retouchesF.length?`<h3 style="font-size:14px;color:#993556;margin:22px 0 0;">Retouches (sans commission)</h3>
+      <table><tr><th>Date</th><th>Cliente</th><th>Retouche</th><th class="r">Montant reversé</th></tr>
+      ${retouchesF.map(r=>`<tr><td>${new Date(r.dateDepot).toLocaleDateString("fr-FR")}</td><td>${String(r.clientNom||"—").replace(/&/g,"&amp;").replace(/</g,"&lt;")}</td><td>${String(r.description||r.descr||"Retouche").replace(/&/g,"&amp;").replace(/</g,"&lt;")}</td><td class="r">${eur(partCouturiere(r))}</td></tr>`).join("")}
+      <tr class="tot"><td colspan="3">Total retouches</td><td class="r">${eur(totalRet)}</td></tr></table>`:""}`; })()}
     <p class="small">Commission réglée par compensation avec les sommes encaissées pour le compte de l'artisan.<br>
     Pas d'escompte pour paiement anticipé. En cas de retard de paiement : pénalités au taux de 3 fois le taux d'intérêt légal et indemnité forfaitaire de 40 € pour frais de recouvrement.</p>
     <script>window.onload=()=>window.print()<\/script></body></html>`;
