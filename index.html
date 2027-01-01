@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v406";
+const APP_VERSION = "v407";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -15625,7 +15625,14 @@ window.imprimerFactureCommission = (artisan) => {
       <tr><td>TVA 20 %</td><td class="r">${eur(tva)}</td></tr>
       <tr class="tot"><td>Commission TTC (retenue sur les ventes)</td><td class="r">${eur(comTTC)}</td></tr>
       <tr class="tot"><td>Net reversé à l'artisan</td><td class="r">${eur(ca-comTTC)}</td></tr></table>
-    <p class="small">Commission réglée par compensation avec les sommes encaissées pour le compte de l'artisan. Détail des ventes : voir le relevé joint.<br>
+    ${(()=>{ // v407 : détail des articles vendus (regroupés par article)
+      const g = {}; lignes.forEach(l => { const k = String(l.article||"Article").trim(); const q = l.retour ? -Math.abs(l.qty) : l.qty; g[k] = g[k] || {q:0, m:0}; g[k].q += q; g[k].m += l.montant; });
+      const rows = Object.entries(g).sort((x,y)=>y[1].m-x[1].m);
+      return `<h3 style="font-size:14px;color:#993556;margin:22px 0 0;">Détail des articles vendus</h3>
+      <table><tr><th>Article</th><th class="r">Quantité</th><th class="r">Montant TTC</th></tr>
+      ${rows.map(([n,v])=>`<tr><td>${n.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</td><td class="r">${v.q}</td><td class="r">${eur(Math.round(v.m*100)/100)}</td></tr>`).join("")}
+      <tr class="tot"><td>Total</td><td class="r">${rows.reduce((s,[,v])=>s+v.q,0)}</td><td class="r">${eur(ca)}</td></tr></table>`; })()}
+    <p class="small">Commission réglée par compensation avec les sommes encaissées pour le compte de l'artisan.<br>
     Pas d'escompte pour paiement anticipé. En cas de retard de paiement : pénalités au taux de 3 fois le taux d'intérêt légal et indemnité forfaitaire de 40 € pour frais de recouvrement.</p>
     <script>window.onload=()=>window.print()<\/script></body></html>`;
   const w = window.open("","_blank","width=760,height=900"); if(w) { w.document.write(html); w.document.close(); }
