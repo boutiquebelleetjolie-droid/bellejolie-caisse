@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v405";
+const APP_VERSION = "v406";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -22320,7 +22320,13 @@ function renderRepriseCampagnes() {
   if(STATE.vendeur?.id!=="V1") return "";
   const q = STATE.promoQueue || ls("bj_promo_queue", null);
   const liste = campagnesAReprendre().filter(g => !(q && q.sujet===g.sujet && (q.clientIds||[]).length));
-  if(!liste.length) return "";
+  const manuel = `<div style="background:#fff8ec;border:1px dashed #f1d39a;border-radius:10px;padding:12px;margin-bottom:14px;font-size:12px;color:#5c4a2a;">
+    <b>🔁 Reprise manuelle d'un envoi interrompu</b><br/>Choisis d'abord le template (ou écris le même objet et le même texte que le premier envoi), puis indique combien de clientes l'ont déjà reçu :
+    <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;">
+      <span>Déjà envoyés :</span><input id="reprise-n" type="number" min="1" value="450" style="width:80px;padding:6px;border:1px solid #e0c99a;border-radius:6px;">
+      <button onclick="reprendreCampagneManuelle()" style="padding:8px 12px;background:#993556;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:12px;">📤 Envoyer aux suivantes</button>
+    </div></div>`;
+  if(!liste.length) return manuel;
   const esc = t => String(t??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   return `<div style="background:#fff8ec;border:1px solid #f1d39a;border-radius:10px;padding:14px;margin-bottom:14px;">
     <div style="font-weight:600;font-size:13px;color:#854f0b;margin-bottom:6px;">🔁 Reprendre un envoi</div>
@@ -22330,6 +22336,23 @@ function renderRepriseCampagnes() {
     </div>`).join("")}
   </div>`;
 }
+window.reprendreCampagneManuelle = () => {
+  const n = parseInt(document.getElementById("reprise-n")?.value)||0;
+  const sujet = (STATE.promoSujet||"").trim(), message = (STATE.promoMessage||"").trim();
+  if(!sujet || !message) { alert("Clique d'abord sur le template (ex. « Soirée VIP 5 janvier ») pour remplir l'objet et le texte, puis recommence."); return; }
+  if(n<1) { alert("Indique combien de clientes ont déjà reçu le mail (ex. 450)."); return; }
+  const base = (STATE.clients||[]).filter(c=>c.email&&!c.emailARevoir&&!c.pasDeMailPromo);
+  const vus = new Set(), ord = [];
+  base.forEach(c => { const e = String(c.email).trim().toLowerCase(); if(vus.has(e)) return; vus.add(e); ord.push(c); });
+  // si le journal connaît des destinataires de ce sujet, on les retire aussi
+  const recus = new Set(); (STATE.journalEmails||[]).filter(e=>e.sujet===sujet).forEach(e=>(e.dest||[]).forEach(x=>{ if(x.ok&&x.e) recus.add(String(x.e).trim().toLowerCase()); }));
+  const restantes = ord.slice(n).filter(c=>!recus.has(String(c.email).trim().toLowerCase()));
+  if(!restantes.length) { alert("Aucune cliente restante après les "+n+" premières."); return; }
+  if(!confirm("Reprise de « "+sujet+" »\n\nLes "+n+" premières clientes du fichier l'ont déjà reçu.\nEnvoi aux "+restantes.length+" suivantes (dans la limite de "+DAILY_EMAIL_CAP+" par jour, le reste passera en file d'attente).\n\nContinuer ?")) return;
+  STATE.promoQueue = { id: uid("PRQ"), sujet, message, clientIds: restantes.map(c=>c.id), segLabel: "Reprise manuelle après "+n, createdAt: new Date().toISOString() };
+  lsSet("bj_promo_queue", STATE.promoQueue);
+  envoyerFileAttentePromo();
+};
 window.reprendreCampagne = (i) => {
   const q0 = STATE.promoQueue || ls("bj_promo_queue", null);
   const g = campagnesAReprendre().filter(x => !(q0 && q0.sujet===x.sujet && (q0.clientIds||[]).length))[i]; if(!g) return;
