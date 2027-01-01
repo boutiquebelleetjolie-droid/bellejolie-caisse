@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v404";
+const APP_VERSION = "v405";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -22301,11 +22301,20 @@ function campagnesAReprendre() {
     if(String(e.d) < String(parSujet[k].d)) parSujet[k].d = e.d;
   });
   const base = (STATE.clients||[]).filter(c=>c.email&&!c.emailARevoir&&!c.pasDeMailPromo);
-  return Object.values(parSujet).map(g => {
+  const avecJournal = Object.values(parSujet).map(g => {
     const vus = new Set(), manquantes = [];
     base.forEach(c => { const e = String(c.email).trim().toLowerCase(); if(vus.has(e) || g.recus.has(e)) return; vus.add(e); manquantes.push(c); });
     return {...g, nbRecus:g.recus.size, manquantes};
-  }).filter(g => g.nbRecus>=20 && g.manquantes.length>0).sort((x,y)=>String(y.d).localeCompare(String(x.d)));
+  }).filter(g => g.nbRecus>=20 && g.manquantes.length>0);
+  // Secours : campagne absente du journal → on la retrouve dans l'historique (envoi dans l'ordre du fichier : les N premières ont été servies)
+  const sujetsJournal = new Set(Object.keys(parSujet));
+  const secours = (STATE.historiquePromo||[]).filter(h => (h.date||"")>=il30 && !sujetsJournal.has(h.sujet) && /en attente/.test(h.segment||"") && /^Toutes( \(|$)/.test(h.segment||"")).map(h => {
+    const servis = (parseInt(h.nb)||0) + (parseInt(h.erreurs)||0);
+    const vus = new Set(), ordonnees = [];
+    base.forEach(c => { const e = String(c.email).trim().toLowerCase(); if(vus.has(e)) return; vus.add(e); ordonnees.push(c); });
+    return {sujet:h.sujet, d:h.date, nbRecus:parseInt(h.nb)||0, manquantes: ordonnees.slice(servis), approx:true};
+  }).filter(g => g.manquantes.length>0);
+  return [...avecJournal, ...secours].sort((x,y)=>String(y.d).localeCompare(String(x.d)));
 }
 function renderRepriseCampagnes() {
   if(STATE.vendeur?.id!=="V1") return "";
@@ -22316,7 +22325,7 @@ function renderRepriseCampagnes() {
   return `<div style="background:#fff8ec;border:1px solid #f1d39a;border-radius:10px;padding:14px;margin-bottom:14px;">
     <div style="font-weight:600;font-size:13px;color:#854f0b;margin-bottom:6px;">🔁 Reprendre un envoi</div>
     ${liste.slice(0,3).map((g,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-top:${i?'0.5px solid #f1e2c4':'none'};">
-      <div style="font-size:12px;color:#5c4a2a;flex:1;min-width:180px;"><b>${esc(g.sujet)}</b><br/>envoyé le ${new Date(g.d).toLocaleDateString("fr-FR")} à ${g.nbRecus} clientes · <b>${g.manquantes.length} ne l'ont pas encore reçu</b></div>
+      <div style="font-size:12px;color:#5c4a2a;flex:1;min-width:180px;"><b>${esc(g.sujet)}</b><br/>envoyé le ${new Date(g.d).toLocaleDateString("fr-FR")} à ${g.nbRecus} clientes · <b>${g.manquantes.length} ne l'ont pas encore reçu</b>${g.approx?' <span style="color:#a0793a;">(retrouvées d\'après l\'ordre du fichier)</span>':''}</div>
       <button onclick="reprendreCampagne(${i})" style="padding:8px 12px;background:#993556;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:12px;white-space:nowrap;">📤 Envoyer aux ${g.manquantes.length} restantes</button>
     </div>`).join("")}
   </div>`;
