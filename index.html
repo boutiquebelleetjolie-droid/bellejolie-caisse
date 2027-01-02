@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v411";
+const APP_VERSION = "v412";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -5956,6 +5956,39 @@ window.validerCorrectionPaiement = () => {
   render();
 };
 
+
+// v412 : bons « reliquat » créés par erreur avant le correctif (bon scanné plus grand que le reste à payer)
+function fauxReliquats() {
+  const res = [];
+  (STATE.ventes||[]).forEach(v => {
+    if(v.annulee || !v.reliquatAvoir || !(v.reliquatAvoir.montant>0)) return;
+    const lignesAv = (v.panier||[]).filter(x=>x.avoirId); if(!lignesAv.length) return;
+    if(!(v.total>=0)) return;
+    const modes = v.mixed ? (v.pays||[]).map(p=>p.mode) : [v.payMode];
+    if(modes.some(m => m==="avoir" || m==="cadeau")) return; // un vrai 2e document a pu être donné
+    const t = new Date(v.date).getTime();
+    const av = (STATE.avoirs||[]).find(a => a.reliquat && Math.abs((a.montant||0)-v.reliquatAvoir.montant)<0.01
+      && (!v.client?.id || a.clientId===v.client.id) && Math.abs(new Date(a.date).getTime()-t) < 10*60*1000);
+    res.push({v, av});
+  });
+  return res.sort((a,b)=>new Date(b.v.date)-new Date(a.v.date));
+}
+function renderFauxReliquats() {
+  if(STATE.vendeur?.id!=="V1") return "";
+  const vus = ls("bj_faux_reliquats_vus", []);
+  const l = fauxReliquats().filter(x => !(x.av && x.av.annuleManuel) && !vus.includes(x.v.id));
+  if(!l.length) return "";
+  return `<div style="background:#fcebeb;border:1px solid #f09595;border-radius:10px;padding:12px 14px;margin-bottom:12px;">
+    <div style="font-weight:600;color:#a32d2d;font-size:13px;margin-bottom:6px;">⚠️ ${l.length} bon(s) d'avoir créé(s) par erreur (bug corrigé en v412)</div>
+    <div style="font-size:12px;color:#555;margin-bottom:8px;">Un chèque cadeau / bon scanné plus grand que le reste à payer créait un faux « reliquat ». Annule ceux que la cliente n'aurait pas dû recevoir :</div>
+    ${l.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:0.5px solid #f5c6c6;font-size:12px;">
+      <span><b>${(x.v.client?.prenom||"")+" "+(x.v.client?.nom||"")||"Sans cliente"}</b> · ticket du ${new Date(x.v.date).toLocaleDateString("fr-FR")} · bon de <b>${eur(x.v.reliquatAvoir.montant)}</b>${x.av?" ("+x.av.code+(x.av.solde<x.av.montant?", déjà utilisé "+eur(x.av.montant-x.av.solde):"")+")":""}</span>
+      <span style="display:flex;gap:6px;"><button onclick="voirTicketVenteId('${x.v.id}')" style="padding:5px 9px;border:1px solid #ddd;background:#fff;border-radius:6px;cursor:pointer;font-size:11px;">Ticket</button>
+      ${x.av && !(x.av.solde<=0) ? `<button onclick="annulerAvoirManuel('${x.av.id}')" style="padding:5px 9px;border:1px solid #e24b4a;color:#a32d2d;background:#fff;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;">Annuler le bon</button>` : `<span style="color:#888;font-size:11px;">${x.av?"bon déjà utilisé":"bon introuvable"}</span>`}
+      <button onclick="lsSet('bj_faux_reliquats_vus',[...ls('bj_faux_reliquats_vus',[]),'${x.v.id}']);render()" title="Masquer" style="padding:5px 9px;border:1px solid #ddd;background:#fff;border-radius:6px;cursor:pointer;font-size:11px;">Masquer</button></span>
+    </div>`).join("")}
+  </div>`;
+}
 function renderBandeauEvenements() {
   const evts = getEvenementsAVenir(60);
   if(evts.length===0 && !STATE._calendrierOuvert) return `
@@ -6075,6 +6108,7 @@ function renderCaisse() {
   <div>
   ${alerteBloc}
   ${bandeauEvenements}
+  ${renderFauxReliquats()}
   <button onclick="ouvrirTicketsDuJour()" style="width:100%;text-align:left;background:#eef4fd;border:1px solid #b3d0f0;border-radius:9px;padding:9px 14px;cursor:pointer;font-size:12px;color:#185fa5;font-weight:500;margin-bottom:10px;">🧾 Voir les tickets du jour</button>
   ${window._syncRecente?`<div style="width:100%;background:#eaf3de;border:1px solid #b5d89a;border-radius:9px;padding:9px 14px;font-size:12px;color:#3b6d11;font-weight:500;margin-bottom:10px;">☁️ Données mises à jour depuis un autre appareil</div>`:""}
   <button id="btn-verif-maj" onclick="verifierMAJCloud()" style="width:100%;text-align:left;background:#f2ede6;border:1px solid #d9c5a0;border-radius:9px;padding:9px 14px;cursor:pointer;font-size:12px;color:#854f0b;font-weight:500;margin-bottom:10px;">☁️ Vérifier les mises à jour (autre appareil)${window._etatSync&&window._etatSync.recu?` <span style="font-weight:400;color:#a08a5a;">· dernière réception du cloud ${new Date(window._etatSync.recu).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</span>`:""}</button>
@@ -8846,12 +8880,16 @@ window.validerPaiement = () => {
   if(lignesAvoirs.length > 0) {
     // totalNet = montant réel à payer par la cliente (après remises, retours, etc.)
     // L'avoir est toujours entièrement consommé — le reliquat devient un nouvel avoir
-    const totalNet = Math.max(0, total);
+    // v412 : CORRECTIF — « total » est déjà diminué des bons scannés. Le montant des achats couverts par les bons
+    // = total restant + montant des lignes bons. Avant, un bon plus grand que le RESTE à payer créait un faux reliquat
+    // (ex. chèque 80 € sur 122 € d'achats : 42 € payés en espèces + faux bon de 38 €).
+    let achatsACouvrir = Math.max(0, total) + lignesAvoirs.reduce((s,l)=>s+(parseFloat(l.price)||0)*(l.qty||1),0);
     lignesAvoirs.forEach(it => {
       const avoir = (STATE.avoirs||[]).find(a=>a.id===it.avoirId);
       if(!avoir) return;
-      // L'avoir couvre min(solde, totalNet) — le reste devient reliquat
-      const couvert = Math.min(avoir.solde, totalNet);
+      // L'avoir couvre min(solde, achats restant à couvrir) — le reste devient reliquat
+      const couvert = Math.min(avoir.solde, Math.max(0, achatsACouvrir));
+      achatsACouvrir -= couvert;
       const nouveauSolde = parseFloat((avoir.solde - couvert).toFixed(2));
       // Marquer l'avoir original comme utilisé DEFINITIVEMENT
       STATE.avoirs = (STATE.avoirs||[]).map(a =>
