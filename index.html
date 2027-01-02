@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v413";
+const APP_VERSION = "v414";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -5967,8 +5967,10 @@ function fauxReliquats() {
     const modes = v.mixed ? (v.pays||[]).map(p=>p.mode) : [v.payMode];
     if(modes.some(m => m==="avoir" || m==="cadeau")) return; // un vrai 2e document a pu être donné
     const t = new Date(v.date).getTime();
-    const av = (STATE.avoirs||[]).find(a => a.reliquat && Math.abs((a.montant||0)-v.reliquatAvoir.montant)<0.01
+    const cands = (STATE.avoirs||[]).filter(a => a.reliquat && Math.abs((a.montant||0)-v.reliquatAvoir.montant)<0.01
       && (!v.client?.id || a.clientId===v.client.id) && Math.abs(new Date(a.date).getTime()-t) < 10*60*1000);
+    // v414 : s'il existe plusieurs exemplaires (doublon venu d'un autre appareil), on montre celui encore valable
+    const av = cands.find(a => !a.annuleManuel && (a.solde||0)>0) || cands[0];
     const sBons = lignesAv.reduce((s,l)=>s+(parseFloat(l.price)||0)*(l.qty||1),0);
     // contrôle : avec le bon calcul, le reliquat aurait été de 0 (les bons couvrent total + bons ≥ leur montant)
     const achats = v.total + sBons, reliquatJuste = Math.max(0, sBons - achats);
@@ -6940,7 +6942,14 @@ window.annulerAvoirManuel = (id) => {
   const motif = prompt("Annuler l'avoir "+a.code+" ("+eur(a.solde)+") ?\n\nMotif :", "Émis par erreur (ticket encaissé dans la mauvaise boutique)");
   if(motif===null) return;
   const maint = new Date().toISOString();
-  setState({avoirs:(STATE.avoirs||[]).map(x => x.id===id ? {...x, solde:0, utilise:true, annuleManuel:{le:maint, par:STATE.vendeur?.nom||"", motif:motif||"", soldeAvant:x.solde}, majLe:maint} : x)});
+  // v414 : horodatage toujours plus récent que la version existante (un appareil à l'heure en avance ne peut plus annuler l'annulation)
+  const apres = x => { const t = Math.max(Date.now(), (Date.parse(x.majLe||"")||0)+1000); return new Date(t).toISOString(); };
+  setState({avoirs:(STATE.avoirs||[]).map(x => x.id===id ? {...x, solde:0, utilise:true, annuleManuel:{le:maint, par:STATE.vendeur?.nom||"", motif:motif||"", soldeAvant:x.solde}, majLe:apres(x)} : x)});
+  try {
+    const cible = apres(a); const it = (STATE.avoirs||[]).find(x=>x.id===id);
+    if(it && (it.majLe||"") < cible) { it.majLe = cible; lsSet("bj_avoirs", STATE.avoirs); }
+    aEnvoyerJL("bj_avoirs").add(id); sauverAEnvoyerJL("bj_avoirs"); journaliserListe("bj_avoirs", STATE.avoirs);
+  } catch(e) {}
   alert("✅ Avoir "+a.code+" annulé.");
 };
 window.creerAvoirSeul = () => {
