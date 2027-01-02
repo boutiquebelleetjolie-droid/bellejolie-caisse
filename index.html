@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v410";
+const APP_VERSION = "v411";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -7870,7 +7870,15 @@ function renderTicketModal() {
             const totalRemises = +(grossAchats-netAchats).toFixed(2);
             return totalRemises>0.001?`<div style="display:flex;justify-content:space-between;font-weight:700;color:#2a6e1a;font-size:12px;"><span>Total remises</span><span>-${eur(totalRemises)}</span></div>`:"";
           })()}
-          <div style="display:flex;justify-content:space-between;font-weight:700;font-size:15px;margin-top:4px;"><span>TOTAL</span><span>${eur(v.total)}</span></div>
+          ${(()=>{ // v411 : si un bon / chèque cadeau a été déduit, afficher d'abord le vrai total des articles
+            const lignesAv = (v.panier||[]).filter(x=>x.avoirId);
+            const sAv = lignesAv.reduce((s,l)=>s+l.price*(l.qty||1),0);
+            if(sAv<0.005) return `<div style="display:flex;justify-content:space-between;font-weight:700;font-size:15px;margin-top:4px;"><span>TOTAL</span><span>${eur(v.total)}</span></div>`;
+            const bons = lignesAv.map(l => { const r = (STATE.avoirs||[]).find(a=>a.id===l.avoirId); return {lbl:labelTypeAvoir(r?.typeAvoir, r?.source), m:l.price*(l.qty||1), code:r?.code||l.code}; });
+            return `<div style="display:flex;justify-content:space-between;font-weight:700;font-size:15px;margin-top:4px;"><span>TOTAL</span><span>${eur(v.total+sAv)}</span></div>`
+              + bons.map(b=>`<div style="display:flex;justify-content:space-between;font-size:11px;color:#185fa5;font-weight:500;margin-top:2px;"><span>${b.lbl}${b.code?" ("+b.code+")":""}</span><span>-${eur(b.m)}</span></div>`).join("")
+              + `<div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px;margin-top:3px;"><span>Reste à payer</span><span>${eur(v.total)}</span></div>`;
+          })()}
           ${(()=>{
             if(!v.client) return "";
             const achatsBruts=(v.panier||[]).filter(x=>!x.retour&&!x.avoirId).reduce((s,x)=>s+x.price*x.qty,0);
@@ -7916,7 +7924,7 @@ function renderTicketModal() {
             const lignesAv = v.panier.filter(x=>x.avoirId);
             const bons = lignesAv.length ? lignesAv.map(l => { const r = (STATE.avoirs||[]).find(a=>a.id===l.avoirId); return {lbl:labelTypeAvoir(r?.typeAvoir, r?.source), m:l.price*(l.qty||1), code:r?.code||l.code}; })
               : (v.avoirsPayes||[]).map(a => ({lbl:labelTypeAvoir(), m:a.montant, code:a.code}));
-            const htmlBons = bons.map(b => `<div style="font-size:11px;color:#185fa5;font-weight:500;margin-top:2px;">${b.lbl} : -${eur(b.m)}${b.code?" (code "+b.code+")":""}</div>`).join("");
+            const htmlBons = lignesAv.length ? "" : bons.map(b => `<div style="font-size:11px;color:#185fa5;font-weight:500;margin-top:2px;">${b.lbl} : -${eur(b.m)}${b.code?" (code "+b.code+")":""}</div>`).join("");
             const regl = !(v.total>0) ? "" : v.mixed ? `<div style="font-size:11px;color:#555;margin-top:2px;">${(v.pays||[]).map(p=>mL[p.mode]+": "+eur(parseFloat(p.montant||0))).join(" + ")}</div>`
               : `<div style="font-size:11px;color:#555;margin-top:2px;">Règlement : ${mL[v.payMode]||v.payMode}</div>`;
             return htmlBons + regl;
@@ -8792,6 +8800,12 @@ window.validerPaiement = () => {
   if(!STATE.payMixed && (mode1==="avoir"||mode1==="cadeau")) {
     const montantDoc = parseFloat(STATE.pays[0].montant||0);
     if(!montantDoc) { alert("Saisissez le montant du "+( mode1==="avoir"?"bon d'avoir":"chèque cadeau")+"."); return; }
+    // v411 : éviter de compter deux fois le même chèque / bon (déjà scanné dans le panier ET choisi comme mode de paiement)
+    const dejaDeduits = (STATE.panier||[]).filter(x=>x.avoirId);
+    if(dejaDeduits.length) {
+      const sD = dejaDeduits.reduce((s,l)=>s+l.price*(l.qty||1),0);
+      if(!confirm("⚠️ Un bon / chèque cadeau est DÉJÀ déduit du panier ("+eur(sD)+").\n\nLe "+(mode1==="avoir"?"bon d'avoir":"chèque cadeau")+" de "+eur(montantDoc)+" que tu saisis maintenant est-il un AUTRE document, différent du premier ?\n\nOK = oui, c'est un 2e document\nAnnuler = non, c'est le même → choisis plutôt CB ou espèces pour le reste ("+eur(total)+")")) return;
+    }
     if(montantDoc < total) {
       alert("Montant insuffisant (\"" + eur(montantDoc) + "\"). Utilisez le paiement mixte pour combiner deux modes.");
       STATE.payMixed=true;
