@@ -169,7 +169,7 @@ const BOUTIQUE_CONFIG = {
 // Registre des boutiques existantes (multi-site) — ajouter une entrée ici pour chaque nouveau site.
 // L'appareil choisit la sienne une seule fois (réglage local, jamais synchronisé, propre à chaque appareil).
 // Version affichée à l'écran pour vérifier qu'un appareil a bien la dernière mise à jour
-const APP_VERSION = "v412";
+const APP_VERSION = "v413";
 const BOUTIQUES = [
   { id: "boutique_1", nom: "Belle & Jolie — Chartres" },
   { id: "boutique_2", nom: "Belle & Jolie — Dreux" }, // (anciennement Maurepas : projet abandonné le 06/11/2026)
@@ -5961,7 +5961,7 @@ window.validerCorrectionPaiement = () => {
 function fauxReliquats() {
   const res = [];
   (STATE.ventes||[]).forEach(v => {
-    if(v.annulee || !v.reliquatAvoir || !(v.reliquatAvoir.montant>0)) return;
+    if(v.annulee || !v.reliquatAvoir || v.reliquatAvoir.type!=="avoir" || !(v.reliquatAvoir.montant>0)) return;
     const lignesAv = (v.panier||[]).filter(x=>x.avoirId); if(!lignesAv.length) return;
     if(!(v.total>=0)) return;
     const modes = v.mixed ? (v.pays||[]).map(p=>p.mode) : [v.payMode];
@@ -5969,7 +5969,11 @@ function fauxReliquats() {
     const t = new Date(v.date).getTime();
     const av = (STATE.avoirs||[]).find(a => a.reliquat && Math.abs((a.montant||0)-v.reliquatAvoir.montant)<0.01
       && (!v.client?.id || a.clientId===v.client.id) && Math.abs(new Date(a.date).getTime()-t) < 10*60*1000);
-    res.push({v, av});
+    const sBons = lignesAv.reduce((s,l)=>s+(parseFloat(l.price)||0)*(l.qty||1),0);
+    // contrôle : avec le bon calcul, le reliquat aurait été de 0 (les bons couvrent total + bons ≥ leur montant)
+    const achats = v.total + sBons, reliquatJuste = Math.max(0, sBons - achats);
+    if(reliquatJuste >= v.reliquatAvoir.montant - 0.01) return; // reliquat légitime
+    res.push({v, av, sBons, achats, reliquatJuste});
   });
   return res.sort((a,b)=>new Date(b.v.date)-new Date(a.v.date));
 }
@@ -5980,9 +5984,9 @@ function renderFauxReliquats() {
   if(!l.length) return "";
   return `<div style="background:#fcebeb;border:1px solid #f09595;border-radius:10px;padding:12px 14px;margin-bottom:12px;">
     <div style="font-weight:600;color:#a32d2d;font-size:13px;margin-bottom:6px;">⚠️ ${l.length} bon(s) d'avoir créé(s) par erreur (bug corrigé en v412)</div>
-    <div style="font-size:12px;color:#555;margin-bottom:8px;">Un chèque cadeau / bon scanné plus grand que le reste à payer créait un faux « reliquat ». Annule ceux que la cliente n'aurait pas dû recevoir :</div>
+    <div style="font-size:12px;color:#555;margin-bottom:8px;">Un chèque cadeau / bon scanné plus grand que le reste à payer créait un faux « reliquat ». Total : <b>${eur(l.reduce((t,x)=>t+x.v.reliquatAvoir.montant,0))}</b> de faux bons, dont <b>${eur(l.reduce((t,x)=>t+(x.av?Math.max(0,(x.av.montant||0)-(x.av.solde||0)):0),0))}</b> déjà dépensés. Annule ceux encore valables :</div>
     ${l.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:0.5px solid #f5c6c6;font-size:12px;">
-      <span><b>${(x.v.client?.prenom||"")+" "+(x.v.client?.nom||"")||"Sans cliente"}</b> · ticket du ${new Date(x.v.date).toLocaleDateString("fr-FR")} · bon de <b>${eur(x.v.reliquatAvoir.montant)}</b>${x.av?" ("+x.av.code+(x.av.solde<x.av.montant?", déjà utilisé "+eur(x.av.montant-x.av.solde):"")+")":""}</span>
+      <span><b>${(x.v.client?.prenom||"")+" "+(x.v.client?.nom||"")||"Sans cliente"}</b> · ticket du ${new Date(x.v.date).toLocaleDateString("fr-FR")}<br/><span style="color:#777;">articles ${eur(x.achats)} − bon scanné ${eur(x.sBons)} = payé ${eur(x.v.total)} (${({cb:"CB",especes:"espèces",cheque:"chèque",mixte:"mixte"})[x.v.payMode]||x.v.payMode})</span><br/>faux bon créé : <b>${eur(x.v.reliquatAvoir.montant)}</b>${x.av?" ("+x.av.code+(x.av.solde<x.av.montant?", déjà utilisé "+eur(x.av.montant-x.av.solde):"")+")":""}</span>
       <span style="display:flex;gap:6px;"><button onclick="voirTicketVenteId('${x.v.id}')" style="padding:5px 9px;border:1px solid #ddd;background:#fff;border-radius:6px;cursor:pointer;font-size:11px;">Ticket</button>
       ${x.av && !(x.av.solde<=0) ? `<button onclick="annulerAvoirManuel('${x.av.id}')" style="padding:5px 9px;border:1px solid #e24b4a;color:#a32d2d;background:#fff;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;">Annuler le bon</button>` : `<span style="color:#888;font-size:11px;">${x.av?"bon déjà utilisé":"bon introuvable"}</span>`}
       <button onclick="lsSet('bj_faux_reliquats_vus',[...ls('bj_faux_reliquats_vus',[]),'${x.v.id}']);render()" title="Masquer" style="padding:5px 9px;border:1px solid #ddd;background:#fff;border-radius:6px;cursor:pointer;font-size:11px;">Masquer</button></span>
